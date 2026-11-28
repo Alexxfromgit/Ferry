@@ -2,7 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AppInfo, DownloadInfo, NodeStatus, Preview, SaveState, Settings, ShareInfo, UpdateInfo } from "./types";
 
 type IncomingShare = { kind: "link"; link: string } | { kind: "file"; path: string };
-type OpenedTicket = { kind: "ready"; link: string } | { kind: "passwordRequired" };
+/** A preview, or why the sender wants a (different) password first. */
+export type PreviewOutcome =
+  | { kind: "ready"; preview: Preview }
+  | { kind: "passwordRequired" }
+  | { kind: "wrongPassword" }
+  | { kind: "tooManyGuesses"; retryAfterSecs: number };
 
 export const api = {
   nodeStatus: () => invoke<NodeStatus>("node_status"),
@@ -13,21 +18,26 @@ export const api = {
   removeShare: (id: string) => invoke<void>("remove_share", { id }),
   /** Turn a share off (paused) or back on; turning on fails if its files changed. */
   setSharePaused: (id: string, paused: boolean) => invoke<ShareInfo>("set_share_paused", { id, paused }),
-  saveShareFile: (id: string, path: string, password?: string) =>
-    invoke<void>("save_share_file", { id, path, password: password ?? null }),
+  saveShareFile: (id: string, path: string) => invoke<void>("save_share_file", { id, path }),
+  /** Protect a share with a password, change it, or remove it (`null`). */
+  setSharePassword: (id: string, password: string | null) =>
+    invoke<ShareInfo>("set_share_password", { id, password }),
   shareQr: (id: string) => invoke<string>("share_qr", { id }),
-  readShareFile: (path: string, password?: string) =>
-    invoke<OpenedTicket>("read_share_file", { path, password: password ?? null }),
-  preview: (link: string) => invoke<Preview>("preview", { link }),
+  /** The link inside a `.ferry` file. */
+  readShareFile: (path: string) => invoke<string>("read_share_file", { path }),
+  preview: (link: string, password?: string) =>
+    invoke<PreviewOutcome>("preview", { link, password: password ?? null }),
   listDownloads: () => invoke<DownloadInfo[]>("list_downloads"),
-  startDownload: (link: string, dest?: string) =>
-    invoke<DownloadInfo>("start_download", { link, dest: dest ?? null }),
+  startDownload: (link: string, dest?: string, password?: string) =>
+    invoke<DownloadInfo>("start_download", { link, dest: dest ?? null, password: password ?? null }),
   pauseDownload: (id: string) => invoke<void>("pause_download", { id }),
   resumeDownload: (id: string) => invoke<void>("resume_download", { id }),
   removeDownload: (id: string) => invoke<void>("remove_download", { id }),
   revealDownload: (id: string) => invoke<void>("reveal_download", { id }),
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<boolean>("set_settings", { settings }),
+  /** Whether Ferry has to restart for the saved settings to take effect. */
+  restartNeeded: () => invoke<boolean>("restart_needed"),
   updateInfo: () => invoke<UpdateInfo>("update_info"),
   setAutoCheckUpdates: (enabled: boolean) => invoke<void>("set_auto_check_updates", { enabled }),
   checkForUpdates: (automatic: boolean) => invoke<string | null>("check_for_updates", { automatic }),
@@ -44,6 +54,10 @@ export const api = {
   takeIncoming: () => invoke<string[][]>("take_incoming"),
   shareItems: (uris: string[]) => invoke<ShareInfo>("share_items", { uris }),
   shareLink: (id: string) => invoke<void>("share_link", { id }),
+  // Windows tray panel: pinned, it stays open when focus moves away; held, a dialog is up.
+  setPanelPinned: (pinned: boolean) => invoke<void>("set_panel_pinned", { pinned }),
+  panelHold: (held: boolean) => invoke<void>("panel_hold", { held }),
+  hidePanel: () => invoke<void>("hide_panel"),
   openProjectPage: () => invoke<void>("open_project_page"),
   openThirdPartyNotices: () => invoke<void>("open_third_party_notices"),
 };

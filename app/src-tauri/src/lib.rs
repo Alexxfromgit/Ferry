@@ -11,6 +11,8 @@ mod android;
 mod android_send;
 #[cfg(target_os = "android")]
 mod android_updates;
+#[cfg(desktop)]
+mod panel;
 mod phone;
 #[cfg(desktop)]
 mod updates;
@@ -21,8 +23,8 @@ use std::{
 };
 
 use ferry_core::{
-    Config, DownloadInfo, DownloadStatus, Event, Node, NodeStatus, Preview, RelayChoice,
-    SHARE_FILE_EXTENSION, ShareInfo, ShareLink, TicketFile, TicketPassword,
+    AccessError, Config, DownloadInfo, DownloadStatus, Event, Node, NodeStatus, Preview,
+    RelayChoice, SHARE_FILE_EXTENSION, ShareInfo, ShareLink,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent, path::BaseDirectory};
@@ -53,9 +55,43 @@ struct Settings {
     /// before it existed.
     #[serde(default)]
     show_artwork: bool,
+    /// Make short links through Ferry's link service (and open them).
+    #[serde(default = "yes")]
+    short_links: bool,
+    /// Connect to devices elsewhere only through the relay, so they never learn this
+    /// device's IP address.
+    #[serde(default)]
+    hide_ip: bool,
+    /// Tray panel or regular window. Only Windows has the panel; elsewhere this is ignored.
+    #[serde(default)]
+    window_style: WindowStyle,
+    #[serde(default)]
+    panel_size: PanelSize,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum WindowStyle {
+    #[default]
+    Panel,
+    Window,
+}
+
+/// The tray panel's size: two fixed sizes, or as tall as the screen allows.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum PanelSize {
+    #[default]
+    Compact,
+    Roomy,
+    Fit,
 }
 
 fn default_auto_check_updates() -> bool {
+    true
+}
+
+fn yes() -> bool {
     true
 }
 
@@ -76,11 +112,19 @@ enum IncomingShare {
     File { path: PathBuf },
 }
 
+/// A preview, or why the sender wants a (different) password first.
 #[derive(Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
-enum OpenedTicket {
-    Ready { link: String },
+enum PreviewOutcome {
+    Ready {
+        preview: Preview,
+    },
     PasswordRequired,
+    WrongPassword,
+    #[serde(rename_all = "camelCase")]
+    TooManyGuesses {
+        retry_after_secs: u64,
+    },
 }
 
 type CmdResult<T> = Result<T, String>;
@@ -96,6 +140,10 @@ fn load_settings(path: &Path, default_download_dir: PathBuf) -> Settings {
         close_to_tray: true,
         auto_check_updates: default_auto_check_updates(),
         show_artwork: false,
+        window_style: WindowStyle::default(),
+        panel_size: PanelSize::default(),
+        short_links: true,
+        hide_ip: false,
     };
     let Some(mut settings) = std::fs::read(path)
         .ok()
@@ -106,12 +154,27 @@ fn load_settings(path: &Path, default_download_dir: PathBuf) -> Settings {
     if !settings.download_dir.is_absolute() {
         settings.download_dir = defaults.download_dir;
     }
+    // Settings saved by hand could ask to hide the IP address without relays, which can't
+    // work. Privacy wins: the default relays are used, so the address stays hidden.
+    if settings.hide_ip && settings.relay == RelayChoice::Disabled {
+        settings.relay = RelayChoice::Default;
+    }
     settings
+}
+
+/// Whether Ferry is a tray panel rather than a window (Windows only).
+fn panel_enabled(settings: &Settings) -> bool {
+    cfg!(windows) && settings.window_style == WindowStyle::Panel
 }
 
 /// Settings coming from the UI must be usable, so a typo can't break the next start.
 fn validate_settings(settings: &Settings) -> Result<(), String> {
     settings.relay.validate().map_err(fail)?;
+    if settings.hide_ip && settings.relay == RelayChoice::Disabled {
+        return Err(
+            "Hiding your IP address needs relays. Choose public relays or your own first.".into(),
+        );
+    }
     if !settings.download_dir.is_absolute() {
         return Err("Choose a download folder with a full path.".into());
     }
@@ -168,13 +231,8 @@ async fn remove_share(
 
 /// Write a `.ferry` file. The extension is always `.ferry`, whatever the path says.
 #[tauri::command]
-async fn save_share_file(
-    state: State<'_, AppState>,
-    id: String,
-    path: PathBuf,
-    password: Option<String>,
-) -> CmdResult<()> {
-    let file = state.node.share_file(&id).map_err(fail)?;
+async fn save_share_file(state: State<'_, AppState>, id: String, path: PathBuf) -> CmdResult<()> {
+    let node = state.node.clone();
     let path = if has_ticket_extension(&path) {
         path
     } else {
@@ -182,18 +240,28 @@ async fn save_share_file(
         name.push(format!(".{SHARE_FILE_EXTENSION}"));
         PathBuf::from(name)
     };
-    let password = password.map(|value| TicketPassword::from(value.into_boxed_str()));
-    tauri::async_runtime::spawn_blocking(move || file.save(&path, password))
-        .await
-        .map_err(fail)?
-        .map_err(fail)
+    node.save_share_file(&id, &path).await.map_err(fail)
+}
+
+/// Protect a share with a password, change it, or remove it (`None`).
+#[tauri::command]
+async fn set_share_password(
+    state: State<'_, AppState>,
+    id: String,
+    password: Option<String>,
+) -> CmdResult<ShareInfo> {
+    let node = state.node.clone();
+    node.set_share_password(&id, password).await.map_err(fail)
 }
 
 /// The share link as an SVG QR code, built from the current addresses.
 #[tauri::command]
 fn share_qr(state: State<'_, AppState>, id: String) -> CmdResult<String> {
     let share = state.node.share(&id).ok_or("unknown share")?;
-    let code = qrcode::QrCode::new(share.link.as_bytes()).map_err(fail)?;
+    // Medium error correction keeps the code small and still survives a glare or a smudge.
+    let code =
+        qrcode::QrCode::with_error_correction_level(share.link.as_bytes(), qrcode::EcLevel::M)
+            .map_err(fail)?;
     Ok(code
         .render::<qrcode::render::svg::Color>()
         .min_dimensions(200, 200)
@@ -203,16 +271,11 @@ fn share_qr(state: State<'_, AppState>, id: String) -> CmdResult<String> {
         .build())
 }
 
-/// Read a `.ferry` file opened from the desktop, picker, or drop handler. On phones the picker
-/// hands out `content://` URIs instead of paths.
+/// Read a `.ferry` file opened from the desktop, picker, or drop handler, and return its link.
+/// On phones the picker hands out `content://` URIs instead of paths.
 #[tauri::command]
 #[cfg_attr(desktop, allow(unused_variables))]
-async fn read_share_file(
-    app: AppHandle,
-    path: PathBuf,
-    password: Option<String>,
-) -> CmdResult<OpenedTicket> {
-    let password = password.map(|value| TicketPassword::from(value.into_boxed_str()));
+async fn read_share_file(app: AppHandle, path: PathBuf) -> CmdResult<String> {
     tauri::async_runtime::spawn_blocking(move || {
         #[cfg(mobile)]
         if let Some(url) = path
@@ -222,43 +285,44 @@ async fn read_share_file(
         {
             use tauri_plugin_fs::{FsExt, OpenOptions};
             let file = app.fs().open(url, OpenOptions::new()).map_err(fail)?;
-            return opened_ticket(TicketFile::read_from(file).map_err(fail)?, password);
+            let link = ferry_core::read_ticket_from(file).map_err(fail)?;
+            return Ok(link.to_url());
         }
-        read_share_file_checked(&path, password)
+        read_share_file_checked(&path)
     })
     .await
     .map_err(fail)?
 }
 
-fn read_share_file_checked(
-    path: &Path,
-    password: Option<TicketPassword>,
-) -> CmdResult<OpenedTicket> {
+fn read_share_file_checked(path: &Path) -> CmdResult<String> {
     if !has_ticket_extension(path) {
         return Err("That is not a Ferry ticket file (.ferry).".into());
     }
-    opened_ticket(TicketFile::read(path).map_err(fail)?, password)
+    Ok(ferry_core::read_ticket_file(path).map_err(fail)?.to_url())
 }
 
-fn opened_ticket(ticket: TicketFile, password: Option<TicketPassword>) -> CmdResult<OpenedTicket> {
-    let link = match (ticket, password) {
-        (TicketFile::Ready(link), None) => link,
-        (TicketFile::Protected(_), None) => return Ok(OpenedTicket::PasswordRequired),
-        (TicketFile::Protected(ticket), Some(password)) => ticket.unlock(password).map_err(fail)?,
-        (TicketFile::Ready(_), Some(_)) => {
-            return Err("The ticket file changed. Open it again.".into());
-        }
-    };
-    Ok(OpenedTicket::Ready {
-        link: link.to_url(),
-    })
-}
-
+/// What a link holds. A locked share answers with what the password prompt should say.
 #[tauri::command]
-async fn preview(state: State<'_, AppState>, link: String) -> CmdResult<Preview> {
+async fn preview(
+    state: State<'_, AppState>,
+    link: String,
+    password: Option<String>,
+) -> CmdResult<PreviewOutcome> {
     let node = state.node.clone();
     let link = ShareLink::parse(&link).map_err(fail)?;
-    node.preview(&link).await.map_err(fail)
+    match node.preview(&link, password).await {
+        Ok(preview) => Ok(PreviewOutcome::Ready { preview }),
+        Err(err) => match err.downcast_ref::<AccessError>() {
+            Some(AccessError::PasswordRequired) => Ok(PreviewOutcome::PasswordRequired),
+            Some(AccessError::WrongPassword) => Ok(PreviewOutcome::WrongPassword),
+            Some(AccessError::TooManyGuesses { retry_after_secs }) => {
+                Ok(PreviewOutcome::TooManyGuesses {
+                    retry_after_secs: *retry_after_secs,
+                })
+            }
+            None => Err(fail(err)),
+        },
+    }
 }
 
 #[tauri::command]
@@ -271,11 +335,14 @@ async fn start_download(
     state: State<'_, AppState>,
     link: String,
     dest: Option<PathBuf>,
+    password: Option<String>,
 ) -> CmdResult<DownloadInfo> {
     let node = state.node.clone();
     let dest = dest.unwrap_or_else(|| state.settings.lock().unwrap().download_dir.clone());
     let link = ShareLink::parse(&link).map_err(fail)?;
-    node.start_download(&link, dest).await.map_err(fail)
+    node.start_download(&link, password, dest)
+        .await
+        .map_err(fail)
 }
 
 #[tauri::command]
@@ -316,9 +383,29 @@ fn save_settings(path: &Path, settings: &Settings) -> CmdResult<()> {
     ferry_core::write_atomic(path, &json).map_err(fail)
 }
 
+/// Whether the saved settings differ from what the running node uses, so Ferry has to restart
+/// for them to take effect.
+fn needs_restart(settings: &Settings, node: &Node) -> bool {
+    settings.relay != *node.relay()
+        || settings.short_links != node.uses_link_service()
+        || settings.hide_ip != node.hides_ip()
+}
+
+/// Whether Ferry has to restart for the saved settings to take effect. Asked whenever Settings
+/// opens, so the warning stays until the restart.
+#[tauri::command]
+fn restart_needed(state: State<'_, AppState>) -> bool {
+    needs_restart(&state.settings.lock().unwrap(), &state.node)
+}
+
 /// Save settings. Returns `true` when a restart is needed for them to take effect.
 #[tauri::command]
-fn set_settings(state: State<'_, AppState>, mut settings: Settings) -> CmdResult<bool> {
+#[cfg_attr(mobile, allow(unused_variables))]
+fn set_settings(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    mut settings: Settings,
+) -> CmdResult<bool> {
     validate_settings(&settings)?;
     let mut saved = state.settings.lock().unwrap();
     settings.auto_check_updates = saved.auto_check_updates;
@@ -327,8 +414,21 @@ fn set_settings(state: State<'_, AppState>, mut settings: Settings) -> CmdResult
         settings.download_dir = saved.download_dir.clone();
     }
     save_settings(&state.settings_path, &settings)?;
-    let restart = settings.relay != *state.node.relay();
-    *saved = settings;
+    // Short links switch at once: off also takes the existing ones off the link service. Only
+    // turning them on in a run started without them needs a restart.
+    {
+        let _runtime = tauri::async_runtime::handle().inner().enter();
+        state.node.set_short_links(settings.short_links);
+    }
+    let restart = needs_restart(&settings, &state.node);
+    let restyle =
+        settings.window_style != saved.window_style || settings.panel_size != saved.panel_size;
+    *saved = settings.clone();
+    drop(saved);
+    #[cfg(desktop)]
+    if restyle && let Some(window) = app.get_webview_window("main") {
+        panel::apply_style(&window, &settings, true);
+    }
     Ok(restart)
 }
 
@@ -424,17 +524,47 @@ fn accept_links(app: &AppHandle, args: impl IntoIterator<Item = String>) {
         state.pending_links.lock().unwrap().extend(links);
     }
     app.emit(OPEN_LINK, ()).ok();
-    show_main(app);
+    // A link that launched Ferry waits for the window to appear with its page (show_at_startup);
+    // later ones bring the window forward.
+    #[cfg(desktop)]
+    if STARTUP_SHOWN.load(std::sync::atomic::Ordering::SeqCst) {
+        show_main(app);
+    }
 }
 
-#[cfg_attr(mobile, allow(unused_variables))]
+// Mobile apps have a single window the OS brings forward.
+#[cfg(desktop)]
 fn show_main(app: &AppHandle) {
-    // Mobile apps have a single window the OS brings forward.
-    #[cfg(desktop)]
+    show_main_at(app, None);
+}
+
+/// Shows the main window; the panel opens by the tray icon, at `icon` when a click gave it.
+#[cfg(desktop)]
+fn show_main_at(app: &AppHandle, icon: Option<tauri::Rect>) {
     if let Some(window) = app.get_webview_window("main") {
+        // Once the window has been shown (here by the tray or a second launch too), the startup
+        // reveal must not show it again: it may since have been closed to the tray.
+        STARTUP_SHOWN.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(size) = panel::current(app) {
+            panel::place(&window, size, icon);
+        }
         window.show().ok();
         window.unminimize().ok();
         window.set_focus().ok();
+    }
+}
+
+/// Set once the main window has been shown, at startup or by an earlier explicit open.
+#[cfg(desktop)]
+static STARTUP_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The main window starts hidden (tauri.conf.json) so it never shows a blank frame; it appears
+/// once its page has loaded, which means the splash is already on screen. Only the first time:
+/// a later reload must not bring back a window hidden to the tray.
+#[cfg(desktop)]
+fn show_at_startup(app: &AppHandle) {
+    if !STARTUP_SHOWN.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        show_main(app);
     }
 }
 
@@ -486,13 +616,16 @@ fn build_tray(app: &tauri::App) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::Click {
+            let app = tray.app_handle();
+            if panel::current(app).is_some() {
+                panel::on_tray_event(app, &event);
+            } else if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
                 ..
             } = event
             {
-                show_main(tray.app_handle());
+                show_main(app);
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -747,6 +880,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     let mut config = Config::new(node_dir(app)?);
     config.relay = settings.relay.clone();
+    // With short links off, the link service is only asked to remove codes registered before.
+    config.short_links = settings.short_links;
+    // `load_settings` never pairs hiding the IP address with no relays.
+    config.hide_ip = settings.hide_ip;
     let node = match tauri::async_runtime::block_on(Node::start(config)) {
         Ok(node) => node,
         Err(e) => {
@@ -781,7 +918,23 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     #[cfg(desktop)]
-    build_tray(app)?;
+    {
+        build_tray(app)?;
+        // Before the window first shows, so a panel never appears as a window first.
+        if let Some(window) = app.get_webview_window("main") {
+            let settings = app.state::<AppState>().settings.lock().unwrap().clone();
+            panel::apply_style(&window, &settings, false);
+        }
+    }
+    // In case the page never reports that it loaded, the window still appears.
+    #[cfg(desktop)]
+    {
+        let handle = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+            show_at_startup(&handle);
+        });
+    }
 
     // Register ferry:// for this executable (installers do this too; needed for dev builds
     // and AppImages).
@@ -828,7 +981,8 @@ pub fn run() {
         }));
         builder = builder
             .plugin(tauri_plugin_updater::Builder::new().build())
-            .manage(updates::PendingUpdate::default());
+            .manage(updates::PendingUpdate::default())
+            .manage(panel::Panel::default());
     }
     let app = builder
         .plugin(tauri_plugin_deep_link::init())
@@ -844,18 +998,33 @@ pub fn run() {
     let app = app
         .plugin(tauri_plugin_ferry_mobile::init())
         .plugin(android_updates::init());
+    #[cfg(desktop)]
+    let app = app.on_page_load(|webview, payload| {
+        // Not when startup failed: its error dialog is all there is to show.
+        if payload.event() == tauri::webview::PageLoadEvent::Finished && webview.label() == "main" {
+            panel::reset(webview.app_handle());
+            if webview.try_state::<AppState>().is_some() {
+                show_at_startup(webview.app_handle());
+            }
+        }
+    });
     let app = app
         .setup(setup)
-        .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let to_tray = window
-                    .try_state::<AppState>()
-                    .is_some_and(|s| s.settings.lock().unwrap().close_to_tray);
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                // A panel always goes back to the tray.
+                let to_tray = window.try_state::<AppState>().is_some_and(|s| {
+                    let settings = s.settings.lock().unwrap();
+                    settings.close_to_tray || panel_enabled(&settings)
+                });
                 if to_tray {
                     api.prevent_close();
                     window.hide().ok();
                 }
             }
+            #[cfg(desktop)]
+            WindowEvent::Focused(false) => panel::on_blur(window),
+            _ => {}
         })
         .invoke_handler(tauri::generate_handler![
             node_status,
@@ -864,6 +1033,7 @@ pub fn run() {
             create_share,
             remove_share,
             set_share_paused,
+            set_share_password,
             save_share_file,
             share_qr,
             read_share_file,
@@ -875,6 +1045,7 @@ pub fn run() {
             remove_download,
             reveal_download,
             get_settings,
+            restart_needed,
             set_settings,
             #[cfg(desktop)]
             updates::update_info,
@@ -884,6 +1055,12 @@ pub fn run() {
             updates::check_for_updates,
             #[cfg(desktop)]
             updates::install_update,
+            #[cfg(desktop)]
+            panel::set_panel_pinned,
+            #[cfg(desktop)]
+            panel::panel_hold,
+            #[cfg(desktop)]
+            panel::hide_panel,
             #[cfg(target_os = "android")]
             android_updates::update_info,
             #[cfg(target_os = "android")]
@@ -946,19 +1123,19 @@ mod tests {
 
     #[test]
     fn recognizes_links_and_share_files() {
-        assert_eq!(
-            link_from_arg("FERRY://get?t=abc"),
-            Some(IncomingShare::Link {
-                link: "FERRY://get?t=abc".into()
-            })
-        );
-        assert_eq!(
-            link_from_arg("https://ferry.xenvaultinteractive.com/get#abc"),
-            Some(IncomingShare::Link {
-                link: "https://ferry.xenvaultinteractive.com/get#abc".into()
-            })
-        );
-        assert!(link_from_arg("https://example.com/get#abc").is_none());
+        for link in [
+            "FERRY://s#abc",
+            "ferry://s/K7X2QP9A4MZT",
+            "https://ferry.xenvaultinteractive.com/s#abc",
+            "https://ferry.xenvaultinteractive.com/s/K7X2QP9A4MZT",
+        ] {
+            assert_eq!(
+                link_from_arg(link),
+                Some(IncomingShare::Link { link: link.into() })
+            );
+        }
+        assert!(link_from_arg("https://example.com/s#abc").is_none());
+        assert!(link_from_arg("https://ferry.xenvaultinteractive.com/get#abc").is_none());
         assert!(link_from_arg("--flag").is_none());
         let dir = tempfile_dir();
         let file = dir.join("x.ferry");
@@ -970,7 +1147,7 @@ mod tests {
         let other = dir.join("x.txt");
         std::fs::write(&other, "secret").unwrap();
         assert!(link_from_arg(other.to_str().unwrap()).is_none());
-        assert!(read_share_file_checked(&other, None).is_err());
+        assert!(read_share_file_checked(&other).is_err());
     }
 
     #[test]
@@ -981,8 +1158,17 @@ mod tests {
             close_to_tray: true,
             auto_check_updates: true,
             show_artwork: true,
+            window_style: WindowStyle::Panel,
+            panel_size: PanelSize::Compact,
+            short_links: true,
+            hide_ip: true,
         };
         assert!(validate_settings(&ok).is_ok());
+        let hidden_without_relays = Settings {
+            relay: RelayChoice::Disabled,
+            ..ok.clone()
+        };
+        assert!(validate_settings(&hidden_without_relays).is_err());
         let bad_relay = Settings {
             relay: RelayChoice::Custom("https://".into()),
             ..ok.clone()
@@ -1004,6 +1190,8 @@ mod tests {
         }))
         .unwrap();
         assert!(settings.auto_check_updates);
+        assert!(settings.short_links, "short links are on unless turned off");
+        assert!(!settings.hide_ip, "hiding the IP address is opt-in");
         assert!(!settings.close_to_tray);
         assert_eq!(settings.relay, RelayChoice::Disabled);
     }
@@ -1024,6 +1212,44 @@ mod tests {
         assert!(!settings.close_to_tray);
         assert!(!settings.show_artwork);
         assert!(settings.auto_check_updates);
+        assert_eq!(settings.window_style, WindowStyle::Panel);
+        assert_eq!(settings.panel_size, PanelSize::Compact);
+    }
+
+    #[test]
+    fn window_style_and_panel_size_round_trip() {
+        let settings: Settings = serde_json::from_value(serde_json::json!({
+            "downloadDir": std::env::temp_dir(),
+            "relay": { "mode": "disabled" },
+            "closeToTray": true,
+            "windowStyle": "window",
+            "panelSize": "fit",
+        }))
+        .unwrap();
+        assert_eq!(settings.window_style, WindowStyle::Window);
+        assert_eq!(settings.panel_size, PanelSize::Fit);
+        let json = serde_json::to_value(&settings).unwrap();
+        assert_eq!(json["windowStyle"], "window");
+        assert_eq!(json["panelSize"], "fit");
+        let roomy: PanelSize = serde_json::from_value(serde_json::json!("roomy")).unwrap();
+        assert_eq!(roomy, PanelSize::Roomy);
+    }
+
+    #[test]
+    fn hiding_the_ip_address_without_relays_falls_back_to_the_default_relays() {
+        let dir = tempfile_dir();
+        let path = dir.join("hand-edited.json");
+        let json = serde_json::json!({
+            "downloadDir": dir.join("Downloads"),
+            "relay": { "mode": "disabled" },
+            "closeToTray": true,
+            "hideIp": true,
+        });
+        std::fs::write(&path, json.to_string()).unwrap();
+        let settings = load_settings(&path, std::env::temp_dir());
+        assert!(settings.hide_ip, "the address stays hidden");
+        assert_eq!(settings.relay, RelayChoice::Default);
+        assert!(validate_settings(&settings).is_ok());
     }
 
     #[test]

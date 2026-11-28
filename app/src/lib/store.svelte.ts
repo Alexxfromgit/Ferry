@@ -2,7 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, message } from "./api";
 import { plural } from "./format";
-import type { AppInfo, DownloadInfo, FerryEvent, NodeStatus, Preview, SaveState, ShareActivity, ShareInfo } from "./types";
+import type { AppInfo, DownloadInfo, FerryEvent, NodeStatus, Preview, SaveState, ShareActivity, ShareInfo, WindowStyle } from "./types";
 
 export type View = "send" | "receive" | "settings";
 export type DragKind = "files" | "tickets";
@@ -44,9 +44,15 @@ export const app = $state({
   dragKind: "files" as DragKind,
   /** False until `init` has finished, while the startup splash shows. */
   ready: false,
+  /** Set once the startup intro has had its minimum time; it stays up while init runs on. */
+  introDone: false,
   /** Mirrors the saved setting, so the backdrop can follow it without reloading settings.
    *  Null until it has loaded; artwork shows only once the saved setting turns it on. */
   showArtwork: null as boolean | null,
+  /** Windows: Ferry is a panel by the tray icon rather than a window. Known with showArtwork. */
+  panel: false,
+  /** The panel stays open when focus moves away (e.g. to drag files in from Explorer). */
+  pinned: false,
   toast: null as { text: string; error: boolean } | null,
   /** Bumped when share links may have changed (e.g. the relay connected); QR codes refetch. */
   linkEpoch: 0,
@@ -57,10 +63,13 @@ export const receive = $state({
   link: "",
   checking: false,
   openingTicket: false,
-  protectedTicket: null as string | null,
+  /** A link whose sender asks for a password before showing anything. */
+  lockedLink: null as string | null,
   preview: null as Preview | null,
   /** The link text the preview was made from. */
   previewLink: "",
+  /** The password the preview was let in with, if the share asked for one. */
+  previewPassword: undefined as string | undefined,
   problem: null as { title: string; detail: string } | null,
   dest: null as string | null,
   starting: false,
@@ -233,56 +242,76 @@ async function makeShare(create: () => Promise<ShareInfo>, copying: boolean): Pr
 let checkToken = 0;
 
 /** Open a ticket from the file picker, a drop, or the operating system. */
-export async function openTicket(path: string, password?: string) {
+export async function openTicket(path: string) {
   clearPreview();
   const token = checkToken;
   app.view = "receive";
   receive.link = "";
   receive.openingTicket = true;
-  if (password !== undefined) receive.protectedTicket = path;
   try {
-    const ticket = await api.readShareFile(path, password);
+    const link = await api.readShareFile(path);
     if (token !== checkToken) return;
-    if (ticket.kind === "passwordRequired") {
-      receive.protectedTicket = path;
-    } else {
-      await checkLink(ticket.link);
-    }
+    // The sender asks for the password, if the share has one.
+    await checkLink(link);
   } catch (err) {
     if (token !== checkToken) return;
-    receive.problem = {
-      title: password === undefined ? "Couldn't open the ticket file." : "Couldn't unlock the ticket file.",
-      detail: message(err),
-    };
+    receive.problem = { title: "Couldn't open the ticket file.", detail: message(err) };
   } finally {
     if (token === checkToken) receive.openingTicket = false;
   }
 }
 
-/** Contact the sender and show what the link contains. Only the latest check wins. */
-export async function checkLink(text: string) {
+/** Contact the sender and show what the link contains, with the share's password if it asked
+ * for one. Only the latest check wins. */
+export async function checkLink(text: string, password?: string) {
   if (!text.trim()) return;
   const token = ++checkToken;
   receive.openingTicket = false;
-  receive.protectedTicket = null;
+  // Keep the password form up while a typed password is checked.
+  if (password === undefined || receive.lockedLink !== text) receive.lockedLink = null;
   receive.checking = true;
   receive.problem = null;
   receive.preview = null;
   try {
-    const preview = await api.preview(text);
+    const outcome = await api.preview(text, password);
     if (token !== checkToken) return;
-    receive.preview = preview;
-    receive.previewLink = text;
+    switch (outcome.kind) {
+      case "ready":
+        receive.lockedLink = null;
+        receive.preview = outcome.preview;
+        receive.previewLink = text;
+        receive.previewPassword = password;
+        break;
+      case "passwordRequired":
+        receive.lockedLink = text;
+        break;
+      case "wrongPassword":
+        receive.lockedLink = text;
+        receive.problem = {
+          title: "That password isn't right.",
+          detail: "Check it with the sender and try again.",
+        };
+        break;
+      case "tooManyGuesses":
+        receive.lockedLink = text;
+        receive.problem = {
+          title: "Too many wrong passwords.",
+          detail: `The sender's Ferry takes no more guesses for now. Try again in ${plural(outcome.retryAfterSecs, "second", "seconds")}.`,
+        };
+        break;
+    }
   } catch (err) {
     if (token !== checkToken) return;
     const detail = message(err);
-    const unreachable = /reach|refused|no longer has|transfer/i.test(detail);
-    receive.problem = unreachable
-      ? {
+    // Only reading the link itself can show it's no Ferry link (see `ShareLink::parse`); every
+    // other failure is about reaching the sender or the share.
+    const badLink = /not a Ferry link|link is damaged|link is incomplete|newer version of Ferry/i.test(detail);
+    receive.problem = badLink
+      ? { title: "This isn't a Ferry link Ferry can open.", detail }
+      : {
           title: "Couldn't reach this share.",
           detail: `${detail}. The sender's Ferry has to be running. If it is, ask them whether they stopped sharing it.`,
-        }
-      : { title: "This isn't a Ferry link Ferry can open.", detail };
+        };
   } finally {
     if (token === checkToken) receive.checking = false;
   }
@@ -292,9 +321,10 @@ export function clearPreview() {
   checkToken++;
   receive.preview = null;
   receive.previewLink = "";
+  receive.previewPassword = undefined;
   receive.checking = false;
   receive.openingTicket = false;
-  receive.protectedTicket = null;
+  receive.lockedLink = null;
   receive.problem = null;
   receive.dest = null;
 }
@@ -303,7 +333,7 @@ export async function startDownload() {
   if (!receive.preview || receive.starting) return;
   receive.starting = true;
   try {
-    await api.startDownload(receive.previewLink, receive.dest ?? undefined);
+    await api.startDownload(receive.previewLink, receive.dest ?? undefined, receive.previewPassword);
     toast(`Downloading ${receive.preview.name}`);
     receive.link = "";
     clearPreview();
@@ -322,23 +352,45 @@ async function refreshStatus() {
   }
 }
 
-/** Loads the artwork setting. If settings can't be read, the default (off) applies. */
-async function loadArtworkSetting() {
+/** Loads the settings that shape the screen: artwork, and panel or window. The panel is known
+ *  first, as the splash starts once the artwork setting is. If settings can't be read, the
+ *  defaults apply. */
+async function loadDisplaySettings() {
+  // Separately, so app info failing can't discard a saved "artwork on".
+  const [settings, info] = await Promise.allSettled([api.getSettings(), api.appInfo()]);
+  if (settings.status === "fulfilled" && info.status === "fulfilled") {
+    app.panel = isPanelStyle(info.value, settings.value.windowStyle);
+  }
+  app.showArtwork = settings.status === "fulfilled" ? settings.value.showArtwork : false;
+}
+
+/** Only Windows has the tray panel; elsewhere the setting is ignored. */
+export function isPanelStyle(info: AppInfo, style: WindowStyle | undefined): boolean {
+  return info.platform === "windows" && !info.mobile && (style ?? "panel") === "panel";
+}
+
+export function isPanel(): boolean {
+  return app.panel;
+}
+
+export async function setPinned(pinned: boolean) {
+  app.pinned = pinned;
   try {
-    app.showArtwork = (await api.getSettings()).showArtwork;
-  } catch {
-    app.showArtwork = false;
+    await api.setPanelPinned(pinned);
+  } catch (err) {
+    app.pinned = !pinned;
+    toast(message(err), true);
   }
 }
 
 export async function init() {
   // Started first so it runs alongside the rest, and awaited even if the rest fails: the
-  // splash and backdrop must not settle before the saved setting is known.
-  const artworkSetting = loadArtworkSetting();
+  // splash and backdrop must not settle before the saved settings are known.
+  const displaySettings = loadDisplaySettings();
   try {
     await initRest();
   } finally {
-    await artworkSetting;
+    await displaySettings;
   }
 }
 
@@ -351,6 +403,11 @@ async function loadSaved() {
 }
 
 /** Phones open on Receive (scanning a code is the common case) and can't drop files. */
+/** Whether the startup splash still covers the UI, which is inert until it goes. */
+export function splashing(): boolean {
+  return !app.ready || !app.introDone;
+}
+
 export function isMobile(): boolean {
   return app.info?.mobile ?? false;
 }

@@ -64,6 +64,30 @@ pub struct Config {
     pub address_lookup: bool,
     /// Resume downloads that were running when the node last stopped.
     pub resume_downloads: bool,
+    /// The short-link service (`https://host`), or `None` to make only full links and never
+    /// contact it. Short links also need relays.
+    pub links_service: Option<String>,
+    /// Make and open short links. When off, the link service is only told to remove codes
+    /// registered before, which it keeps otherwise until they expire.
+    pub short_links: bool,
+    /// Another place to find devices by id, besides n0's DNS service. For tests, where nodes
+    /// share one in-memory book instead of using the internet.
+    #[doc(hidden)]
+    pub address_book: Option<iroh::address_lookup::MemoryLookup>,
+    /// Hide this device's IP address: connect to devices elsewhere only through the relay,
+    /// so they never learn it. Devices on the same local network still connect directly,
+    /// through a second endpoint that only ever uses local addresses. Needs relays.
+    pub hide_ip: bool,
+    /// Offer loopback addresses for local-network connections (tests on one machine).
+    #[doc(hidden)]
+    pub lan_loopback: bool,
+    /// Try local-network connections at all (tests turn this off to force the relay).
+    #[doc(hidden)]
+    pub lan_direct: bool,
+    /// Offer these local addresses instead of the real ones (tests: an address that never
+    /// answers, to check the fallback to the relay).
+    #[doc(hidden)]
+    pub lan_offer: Option<Vec<std::net::SocketAddr>>,
 }
 
 impl Config {
@@ -73,6 +97,13 @@ impl Config {
             relay: RelayChoice::Default,
             address_lookup: true,
             resume_downloads: true,
+            links_service: Some(crate::DEFAULT_LINK_SERVICE.to_string()),
+            short_links: true,
+            address_book: None,
+            hide_ip: false,
+            lan_loopback: false,
+            lan_direct: true,
+            lan_offer: None,
         }
     }
 
@@ -83,6 +114,13 @@ impl Config {
             relay: RelayChoice::Disabled,
             address_lookup: false,
             resume_downloads: true,
+            links_service: None,
+            short_links: true,
+            address_book: None,
+            hide_ip: false,
+            lan_loopback: true,
+            lan_direct: true,
+            lan_offer: None,
         }
     }
 }
