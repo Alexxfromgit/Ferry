@@ -392,7 +392,8 @@ describe("artwork", () => {
     const loaded = new Promise<void>((done) => (release = done));
     backend.get_settings = async () => {
       await loaded;
-      return { downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: false };
+      // On, unlike the fallback, so the end shows the saved setting arrived.
+      return { downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: true };
     };
     vi.resetModules();
     const { app, init } = await import("./store.svelte");
@@ -403,7 +404,7 @@ describe("artwork", () => {
     expect(finished).toBe(false);
     release();
     await started;
-    expect(app.showArtwork).toBe(false);
+    expect(app.showArtwork).toBe(true);
   });
 
   it("falls back to hiding artwork when settings can't be read, even if startup fails", async () => {
