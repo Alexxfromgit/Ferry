@@ -87,8 +87,9 @@ relay is ignored and the device is found through address lookup.
 - The timestamp must be within five minutes of the server's clock, and only the device that
   registered a code can remove it. A removal older than the code's latest registration (by more
   than five minutes) is ignored, so an old request replayed later can't remove it.
-- A removed or expired code stays reserved for a year: the service keeps only a hash of the
-  device ID for it, so no other device can take the code over during that time.
+- A removed or expired code stays reserved for a year: on removal, or within an hour after it
+  expires, the service drops the device ID, token, relay and signature, and keeps only a hash of
+  the device ID and the times, so no other device can take the code over during that time.
 - Ferry removes a share's code when you remove the share. A share you only turn off keeps its
   code, so the link works again when you turn it back on.
 

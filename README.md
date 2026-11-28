@@ -64,10 +64,25 @@ Every release lists its checksums in `SHA256SUMS.txt` and carries GitHub build a
 - **Hide my IP address.** Devices on other networks reach you only through the relay, so they
   never learn your IP address; devices on your own network still connect directly.
   [How it works](docs/NETWORKING.md#hide-my-ip-address-settings--connections)
+- **A tray panel on Windows.** Ferry opens beside its tray icon and goes away when you click
+  elsewhere; pin it to drag files in. Prefer a regular window? Switch in Settings → Window.
 - **Phones too.** On Android, share to Ferry from any app's Share menu, scan a QR code to receive,
   and find received files in Downloads/Ferry.
 - **Stays current.** Signed in-app updates on Windows, macOS, the Linux AppImage and Android.
 - **Command line.** The `ferry` CLI uses the same transfer engine.
+
+## Screenshots
+
+<p align="center">
+  <img src="branding/screenshots/desktop.png" alt="Ferry on the desktop: a share ticket for Holiday in Lisbon, sending to two people, with its QR code, Copy link and Require a password, above a locked ticket" width="68%">
+  <img src="branding/screenshots/tray-panel.png" alt="Ferry as a tray panel on Windows, with the Send tab and a pin in the header" width="29.5%">
+</p>
+<p align="center">
+  <img src="branding/play-store/screenshots/2-share-ticket.png" alt="A share ticket on Android, with Share link, Copy link and Require a password" width="24%">
+  <img src="branding/play-store/screenshots/3-receive-preview.png" alt="Receiving on Android: a share's files and sizes before download" width="24%">
+  <img src="branding/play-store/screenshots/4-receive-downloads.png" alt="A download in progress through a relay on Android" width="24%">
+  <img src="branding/play-store/screenshots/7-privacy.png" alt="Settings on Android: No relays, with Hide my IP address and Short links turned on" width="24%">
+</p>
 
 ## How it works
 

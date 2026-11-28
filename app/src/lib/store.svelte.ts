@@ -47,7 +47,7 @@ export const app = $state({
   /** Set once the startup intro has had its minimum time; it stays up while init runs on. */
   introDone: false,
   /** Mirrors the saved setting, so the backdrop can follow it without reloading settings.
-   *  Null until it has loaded, so artwork never shows to someone who turned it off. */
+   *  Null until it has loaded; artwork shows only once the saved setting turns it on. */
   showArtwork: null as boolean | null,
   /** Windows: Ferry is a panel by the tray icon rather than a window. Known with showArtwork. */
   panel: false,
@@ -356,12 +356,12 @@ async function refreshStatus() {
  *  first, as the splash starts once the artwork setting is. If settings can't be read, the
  *  defaults apply. */
 async function loadDisplaySettings() {
-  // Separately, so app info failing can't discard a saved "artwork off".
+  // Separately, so app info failing can't discard a saved "artwork on".
   const [settings, info] = await Promise.allSettled([api.getSettings(), api.appInfo()]);
   if (settings.status === "fulfilled" && info.status === "fulfilled") {
     app.panel = isPanelStyle(info.value, settings.value.windowStyle);
   }
-  app.showArtwork = settings.status === "fulfilled" ? settings.value.showArtwork : true;
+  app.showArtwork = settings.status === "fulfilled" ? settings.value.showArtwork : false;
 }
 
 /** Only Windows has the tray panel; elsewhere the setting is ignored. */
