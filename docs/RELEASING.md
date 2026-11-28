@@ -9,7 +9,9 @@ The Release workflow builds installers for Windows x64, Apple silicon and Intel 
 and Linux x64. It runs CI against the tagged source and publishes the draft when all checks
 and builds pass. It uploads SHA-256 checksums, GitHub build attestations, and a Tauri
 update feed with signed packages for Windows MSI and NSIS, both Macs, and Linux AppImage.
-Once the [Android setup](#android) is done, the same run also publishes the Android app.
+Once the [Android setup](#android) is done, the same run also publishes the Android app; once
+the [Apple setup](#apple-iphone-and-mac) is done, it signs and notarizes the Mac installers and
+uploads the iPhone app to TestFlight.
 
 ## Configure automation
 
@@ -258,3 +260,109 @@ The variables last until you close the PowerShell window.
 The bundle is `app/src-tauri/gen/android/app/build/outputs/bundle/universalRelease/app-universal-release.aab`.
 For a Direct APK, use `ferryDist = 'direct'`, the `ANDROID_DIRECT_*` variables and
 `--apk --target aarch64 armv7`.
+
+## Apple (iPhone and Mac)
+
+| | iPhone | Mac |
+| --- | --- | --- |
+| Ships through | TestFlight, then the App Store | The GitHub release (DMG and PKG), as before |
+| Signed with | Apple Distribution, managed by Apple through the API key | Developer ID Application (app, DMG) and Developer ID Installer (PKG) |
+| Apple's check | App Review | Notarization (automatic, minutes) |
+| Updates | The App Store | Ferry's own updater |
+
+Both use the team in `tauri.conf.json` (`bundle > iOS > developmentTeam`) and one App Store
+Connect API key. Without the Developer ID certificates, Mac installers are still built,
+signed ad hoc as before; without the key, the iPhone job does nothing.
+
+### Set up the Apple account
+
+At [developer.apple.com/account](https://developer.apple.com/account):
+
+1. **Identifiers** (iPhone only): the App Group `group.com.xenvaultinteractive.ferry`, then
+   the App IDs `com.xenvaultinteractive.ferry.app` (Associated Domains and App Groups),
+   `com.xenvaultinteractive.ferry.app.ShareExtension` (App Groups) and
+   `com.xenvaultinteractive.ferry.app.LiveActivity` (App Groups). The iPhone app's bundle ID
+   ends in `.app` (`tauri.ios.conf.json`); Android and the desktop apps keep
+   `com.xenvaultinteractive.ferry`. Xcode's automatic signing
+   creates missing ones for development builds; set them up here for releases.
+2. **Developer ID certificates** (Mac; only the Account Holder can make them). In Keychain
+   Access choose **Certificate Assistant → Request a Certificate From a Certificate
+   Authority…** and save the request to disk. Under **Certificates → +** create a **Developer
+   ID Application** certificate and a **Developer ID Installer** certificate from it, download
+   both and open them. Then in Keychain Access → **My Certificates** select both, choose
+   **Export 2 items…** and save `ferry-developer-id.p12` with a strong password. Keep that file
+   and its password out of the repository; there is a limit on how many Developer ID
+   certificates an account can have.
+3. **App Store Connect app record** (iPhone): **Apps → + → New App**, platform iOS, bundle ID
+   `com.xenvaultinteractive.ferry.app`, SKU `ferry-ios`.
+4. **API key** (both): **Users and Access → Integrations → App Store Connect API → Team Keys**,
+   role **Admin** (Xcode's cloud signing creates the distribution certificate with it), and
+   download the `.p8` file; Apple offers it once. Note the **Key ID** and **Issuer ID**. The same
+   key notarizes the Mac installers and uploads the iPhone app.
+
+### Configure GitHub
+
+Create an environment named `apple-release` under **Settings → Environments**, limited to
+`main`. In PowerShell, with the files from above:
+
+```powershell
+$repo = 'Alexxfromgit/Ferry'
+$keys = "$HOME\keys\ferry"
+$p12 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$keys\ferry-developer-id.p12"))
+$p8 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$keys\AuthKey_<KEY ID>.p8"))
+gh secret set APPLE_CERTIFICATE_P12_B64 --env apple-release --repo $repo --body $p12
+gh secret set APPLE_CERTIFICATE_PASSWORD --env apple-release --repo $repo
+gh secret set APPLE_SIGNING_IDENTITY --env apple-release --repo $repo --body 'Developer ID Application: <Name> (<TEAM ID>)'
+gh secret set APPLE_INSTALLER_SIGNING_IDENTITY --env apple-release --repo $repo --body 'Developer ID Installer: <Name> (<TEAM ID>)'
+gh secret set ASC_API_KEY_P8_B64 --env apple-release --repo $repo --body $p8
+gh secret set ASC_KEY_ID --env apple-release --repo $repo --body '<KEY ID>'
+gh secret set ASC_ISSUER_ID --env apple-release --repo $repo --body '<ISSUER ID>'
+```
+
+`security find-identity -v -p codesigning` and `security find-identity -v -p basic` on the Mac
+that made the certificates print the two identity names.
+
+| Kind | Name | Used for |
+| --- | --- | --- |
+| Secret | `APPLE_CERTIFICATE_P12_B64` | Both Developer ID certificates with their keys, base64 |
+| Secret | `APPLE_CERTIFICATE_PASSWORD` | The `.p12` password |
+| Secret | `APPLE_SIGNING_IDENTITY` | `Developer ID Application: …`, signs the app and the DMG |
+| Secret | `APPLE_INSTALLER_SIGNING_IDENTITY` | `Developer ID Installer: …`, signs the PKG |
+| Secret | `ASC_API_KEY_P8_B64` | The App Store Connect API key, base64 |
+| Secret | `ASC_KEY_ID`, `ASC_ISSUER_ID` | Its Key ID and Issuer ID |
+
+### What a release does
+
+- **Mac** (the `Installers (macos-…)` jobs): the certificates go into a temporary keychain,
+  Tauri signs the app with the hardened runtime and notarizes it, `scripts/macos-pkg.sh`
+  signs the package, and the job signs the disk image, notarizes the DMG and the PKG, staples
+  the tickets and checks both with `spctl`. The updater archive comes from the notarized app.
+- **iPhone** (`iOS (TestFlight)`): Xcode signs automatically with the API key, and the app goes
+  to TestFlight with the run number as its build number (`0.3.0.<run>`; both extensions get
+  the same). In App Store Connect add the build to a TestFlight group, then submit it for
+  review.
+
+To try Mac signing on your own Mac first, export the same values and build:
+
+```sh
+export APPLE_SIGNING_IDENTITY='Developer ID Application: <Name> (<TEAM ID>)'
+export APPLE_INSTALLER_SIGNING_IDENTITY='Developer ID Installer: <Name> (<TEAM ID>)'
+export APPLE_API_KEY=<KEY ID> APPLE_API_ISSUER=<ISSUER ID> APPLE_API_KEY_PATH=~/keys/AuthKey_<KEY ID>.p8
+./build.sh --bundle
+spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Developer ID
+```
+
+### Before the first App Store release
+
+- **Universal links.** `https://ferry.xenvaultinteractive.com/.well-known/apple-app-site-association`
+  must list `<TEAM ID>.com.xenvaultinteractive.ferry.app` for `/s/*` (served as
+  `application/json`, without redirects), and the app's entitlements need
+  `applinks:ferry.xenvaultinteractive.com`. Until then share links open the web page, which
+  hands over to `ferry://`.
+- **Export compliance.** Ferry brings its own standard encryption (TLS over QUIC through
+  rustls). App Store Connect asks about it for each build until `ITSAppUsesNonExemptEncryption`
+  is set in `Info.ios.plist`, which needs the answers settled first.
+- **App privacy and review.** App Store Connect needs a privacy policy URL and the app privacy
+  answers. Reviewers can only try receiving with a sender online: keep a share running during
+  review and put its link in the review notes.
+

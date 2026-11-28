@@ -86,6 +86,69 @@ them with `scripts/android-release.mjs`, whose tests run with `node --test "scri
 To preview the phone layout in a browser, run `npm --prefix app run dev` and open
 `http://localhost:1420/?mobile` with the browser's device toolbar.
 
+## iOS
+
+The iPhone app is the same Tauri app, with its Xcode project in `app/src-tauri/gen/apple`
+(generated from `project.yml` by XcodeGen). It needs iOS 26 or later and runs on iPhone only.
+You need a Mac with Xcode 26 selected (`sudo xcode-select -s /Applications/Xcode.app`; Tauri
+ignores `DEVELOPER_DIR`), XcodeGen and CocoaPods (`brew install xcodegen cocoapods`), and
+`rustup target add aarch64-apple-ios aarch64-apple-ios-sim`. Then:
+
+```sh
+npm --prefix app run tauri ios build -- --target aarch64-sim --debug   # simulator
+npm --prefix app run tauri ios build -- --target aarch64 --debug       # a connected iPhone
+xcrun devicectl device install app --device <device> app/src-tauri/gen/apple/build/arm64/Ferry.ipa
+```
+
+Development builds sign automatically with the team in `tauri.conf.json`
+(`bundle > iOS > developmentTeam`). The iPhone app's bundle ID is
+`com.xenvaultinteractive.ferry.app` (`tauri.ios.conf.json`), its extensions' end in
+`.LiveActivity` and `.ShareExtension`.
+
+What lives where:
+
+- **Rust.** The phone code is shared with Android: `mobile_receive.rs` (saving received files,
+  the transfer status), `mobile_send.rs` (copying picked or shared files into Ferry, sharing
+  them) and `phone.rs` (pure helpers, tested on every platform). iOS-only Rust is behind
+  `cfg(target_os = "ios")`: the engine keeps its own copy of shared files
+  (`Config::keep_shared_data`), and paths saved under an earlier app container are moved to
+  the current one at startup, because iOS moves an app's files when it is updated.
+- **Swift.** `plugins/ferry-mobile/ios` is the iOS half of the `ferry-mobile` plugin (the
+  Kotlin half is `android/`). `FerryMobileCore` holds file handling and the types the
+  extensions share, without UI, and has Swift Testing tests; `FerryMobile` is the plugin
+  (pickers, Files, Quick Look, share sheets, background time, the Live Activity, background
+  downloads).
+- **Extensions** in `gen/apple`: `FerryLiveActivity` (Lock Screen and Dynamic Island) and
+  `FerryShare` ("Ferry" in other apps' share sheets). They share an App Group with the app.
+- **Info.plist.** iOS keys go in `app/src-tauri/Info.ios.plist`, which Tauri merges into
+  `gen/apple/ferry-desktop_iOS/Info.plist` on every `tauri ios build`. XcodeGen rewrites that
+  file without them, so after changing `project.yml` run `xcodegen generate` first and the
+  Tauri build after it.
+
+Tests:
+
+```sh
+# The Swift package (iOS simulator only: Tauri's Swift API needs UIKit)
+cd app/src-tauri/plugins/ferry-mobile/ios
+xcodebuild test -scheme tauri-plugin-ferry-mobile-Package -destination 'platform=iOS Simulator,name=iPhone 17'
+
+# End-to-end UI tests (FerryUITests), after a `tauri ios build` for the same destination
+cd app/src-tauri/gen/apple
+TEST_RUNNER_FERRY_LINK=<a share link> xcodebuild test -project ferry-desktop.xcodeproj \
+  -scheme ferry-desktop_iOS -destination 'platform=iOS Simulator,name=iPhone 17' FERRY_SKIP_RUST_BUILD=1
+```
+
+The UI tests drive Ferry through Receive, Send (Photos), the share sheet, the Live Activity and
+the background; the `ferry` CLI on the Mac plays the other device (`ferry share <file>` prints a
+link). `scripts/ios-ui-tests.sh` does all of it: it shares test files with the CLI, builds and
+installs Ferry cleanly on a simulator (or on a connected iPhone with `FERRY_UI_DEVICE=<udid>`)
+and runs every test, keeping the screenshots. See the comment at the top of `FerryUITests.swift` for their settings. They launch Ferry
+with `OS_ACTIVITY_DT_MODE=NO`: under XCTest, os_log also writes to stderr, which Tauri reads
+through a pipe of its own, and that loop blocks the app.
+
+The simulator can't run background tasks: background downloads, and iOS pausing Ferry about
+30 seconds after it leaves the screen, need a real iPhone.
+
 ## macOS smoke test
 
 1. From a clean clone, run `./build.sh --check` and `./build.sh --bundle`. Open the DMG in

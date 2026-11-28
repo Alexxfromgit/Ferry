@@ -73,6 +73,7 @@ networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.
 | macOS (Apple silicon and Intel) | In the app | Tested. Signed ad hoc but not notarized, so open it with right-click → **Open** the first time. |
 | Linux x64 | AppImage in the app; `.deb` through your package manager | Testing in progress. |
 | Android 10+ | In the app (the APK checks for new versions) | Tested. |
+| iPhone (iOS 26+) | The App Store | In development, not released yet. Shares only while Ferry is open; [why](docs/NETWORKING.md#limitations). |
 
 Under **Settings → Updates**, Ferry shows its current version and can check for updates
 automatically or on demand.

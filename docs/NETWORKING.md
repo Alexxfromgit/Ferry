@@ -153,16 +153,24 @@ Things to know:
   ticket's addresses, but there is no "nearby devices" list.
 - **Windows firewall** may ask about network access on first start. Allowing it on private
   networks is enough for most cases.
-- **On Android, Ferry works with copies.** Phones download into Ferry's own storage, then copy
-  the files to Downloads/Ferry. To send, Ferry first copies the picked files (or files shared to
-  it from another app's Share menu) into its own storage, because Android only lends them to
-  the app for a while; the copy is deleted when the share is removed. Sharing from a phone
-  needs that much free space.
-- **Phones stay reachable through a notification.** While a transfer runs or a share is on, a
-  notification keeps Ferry connected with the screen off; its **Stop sharing** button turns all
-  shares off. Android 15 allows this for about six hours a day. When the time is up, Ferry turns
-  its shares off and says so; opening Ferry and turning them on again resets the limit. iOS
-  comes later.
+- **On phones, Ferry works with copies.** Phones download into Ferry's own storage, then put
+  the files where people find them: Downloads/Ferry on Android, and **Files → On My iPhone →
+  Ferry** on iPhone (moved there, not copied, so it takes no extra room). To send, Ferry first
+  copies the picked files (or files shared to it from another app's share sheet) into its own
+  storage, because the phone only lends them to the app for a while. On Android the copy is
+  deleted when the share is removed; on iPhone Ferry's store keeps it, because iOS may move an
+  app's files when it is updated. Sharing from a phone needs that much free space.
+- **Android phones stay reachable through a notification.** While a transfer runs or a share is
+  on, a notification keeps Ferry connected with the screen off; its **Stop sharing** button
+  turns all shares off. Android 15 allows this for about six hours a day. When the time is up,
+  Ferry turns its shares off and says so; opening Ferry and turning them on again resets the
+  limit.
+- **An iPhone shares only while Ferry is open.** iOS pauses an app about 30 seconds after it
+  leaves the screen, and nobody can reach a paused Ferry. The Live Activity (Lock Screen and
+  Dynamic Island) counts those seconds down and has a **Stop sharing** button; when iOS pauses
+  Ferry, a notification says so. Shares stay on, so their links work again as soon as Ferry is
+  opened. A **download** started in Ferry carries on in the background: iOS shows its progress
+  and can stop it, and Ferry resumes it when opened.
 
 ## Where data lives
 
