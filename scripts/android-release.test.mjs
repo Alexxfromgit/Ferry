@@ -68,9 +68,16 @@ test("badging and signer output parse", () => {
       "sdkVersion:'29'",
       "uses-permission: name='android.permission.INTERNET'",
       "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'",
+      // As aapt2 prints them, indented under a feature group.
+      "feature-group: label=''",
+      "  uses-feature: name='android.hardware.touchscreen'",
+      "  uses-feature-not-required: name='android.hardware.camera.any'",
+      "  uses-implied-feature: name='android.hardware.camera.autofocus' reason='requested android.permission.CAMERA permission'",
       "application-debuggable",
     ].join("\n"),
   );
+  // Required features, declared or implied; optional ones aren't.
+  assert.deepEqual([...info.requiredFeatures].sort(), ["android.hardware.camera.autofocus", "android.hardware.touchscreen"]);
   assert.equal(info.package, "com.xenvaultinteractive.ferry.direct");
   assert.equal(info.versionCode, 3000);
   assert.equal(info.versionName, "0.3.0");
