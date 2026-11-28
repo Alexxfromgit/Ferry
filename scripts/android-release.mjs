@@ -73,6 +73,11 @@ export function parseBadging(text) {
     versionName: pkg[3],
     debuggable: /^application-debuggable$/m.test(text),
     permissions: new Set([...text.matchAll(/^uses-permission: name='([^']+)'/gm)].map((m) => m[1])),
+    // Features a device must have, declared or implied from a permission. Google Play hides the
+    // app from devices without them. Optional ones show as `uses-feature-not-required`.
+    requiredFeatures: new Set(
+      [...text.matchAll(/^\s*uses-(?:implied-)?feature: name='([^']+)'/gm)].map((m) => m[1]),
+    ),
   };
 }
 
@@ -190,6 +195,10 @@ export function checkChannels(playApk, directApk) {
   if (!direct.permissions.has(INSTALL_PERMISSION)) fail(`The Direct build needs ${INSTALL_PERMISSION} to install updates`);
   if (!dexContains(playApk, PLAY_UPDATES_CLASS)) fail("The Play build is missing Google Play's in-app updates");
   if (dexContains(directApk, PLAY_UPDATES_CLASS)) fail("The Direct build must not contain Google Play's in-app updates");
+  for (const [name, info] of [["Play", play], ["Direct", direct]]) {
+    const camera = [...info.requiredFeatures].filter((feature) => feature.startsWith("android.hardware.camera"));
+    if (camera.length) fail(`The ${name} build must not require a camera (${camera.join(", ")}); scanning is optional`);
+  }
   console.log(`ok: ${play.package} and ${direct.package} (versionCode ${play.versionCode})`);
 }
 
