@@ -28,6 +28,8 @@ PRIVATE BY DESIGN
 • Transfers are end-to-end encrypted between the two devices.
 • Every byte is checked against a BLAKE3 hash, so what arrives is exactly what was sent.
 • Ferry connects directly when it can. When a network blocks that, an encrypted relay passes the data along, and the relay can't read your files.
+• Lock a share with a password. Your phone checks it before anyone can download.
+• Links name your device and the share, not your IP address (unless relays are turned off). Turn on Hide my IP address, and devices on other networks reach you only through the relay.
 • No account, no sign-up, no ads, no analytics.
 
 WORKS WITH YOUR COMPUTER
@@ -35,6 +37,6 @@ Ferry is also available for Windows, macOS and Linux. Send from your phone to yo
 
 GOOD TO KNOW
 • The sender's device has to be online with sharing on until the download finishes.
-• Treat a ticket like a key: anyone who has it can download while the share is active.
+• Treat a link like a key: anyone who has it can download while the share is active, unless the share has a password.
 
 Ferry is free and open source under the MIT license.
