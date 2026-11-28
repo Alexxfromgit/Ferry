@@ -6,11 +6,11 @@
 //! the UI may have missed events, `ferry-resync` tells it to reload its lists.
 
 #[cfg(target_os = "android")]
-mod android;
-#[cfg(target_os = "android")]
-mod android_send;
-#[cfg(target_os = "android")]
 mod android_updates;
+#[cfg(mobile)]
+mod mobile_receive;
+#[cfg(mobile)]
+mod mobile_send;
 #[cfg(desktop)]
 mod panel;
 mod phone;
@@ -216,15 +216,15 @@ async fn set_share_paused(
 
 #[tauri::command]
 async fn remove_share(
-    #[cfg_attr(not(target_os = "android"), allow(unused_variables))] app: AppHandle,
+    #[cfg_attr(desktop, allow(unused_variables))] app: AppHandle,
     state: State<'_, AppState>,
     id: String,
 ) -> CmdResult<()> {
     let node = state.node.clone();
     node.remove_share(&id).await.map_err(fail)?;
     // Phones share copies of the picked files; they go with the share.
-    #[cfg(target_os = "android")]
-    app.state::<android_send::Outgoing>().forget(&id);
+    #[cfg(mobile)]
+    app.state::<mobile_send::Outgoing>().forget(&id);
     Ok(())
 }
 
@@ -573,8 +573,8 @@ fn forward_events(app: AppHandle, node: &Node) {
         loop {
             match rx.recv().await {
                 Ok(event) => {
-                    #[cfg(target_os = "android")]
-                    android::on_event(&app, &event);
+                    #[cfg(mobile)]
+                    mobile_receive::on_event(&app, &event);
                     if let Event::DownloadUpdated { download } = &event
                         && download.status == DownloadStatus::Completed
                     {
@@ -590,8 +590,8 @@ fn forward_events(app: AppHandle, node: &Node) {
                 // Some events were missed: have the UI reload its lists.
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
                     // The phone side catches up too: the notification and pending saves.
-                    #[cfg(target_os = "android")]
-                    android::resume(&app, false);
+                    #[cfg(mobile)]
+                    mobile_receive::resume(&app, false);
                     app.emit(RESYNC, ()).ok();
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
@@ -663,6 +663,23 @@ fn init_logging(dir: &Path) {
 /// Where the node keeps its identity, store and partial downloads: the local (not roaming)
 /// app data folder, since partial downloads can be large. Data from versions that used the
 /// roaming folder is moved over once.
+/// Rewrite paths in these saved files that point into an earlier iOS app container, so they
+/// point into the current one (see `phone::rebase_container`).
+#[cfg(target_os = "ios")]
+fn follow_moved_container(files: &[PathBuf]) {
+    for file in files {
+        let Ok(text) = std::fs::read_to_string(file) else {
+            continue;
+        };
+        if let Some(moved) = phone::rebase_container(&text, file) {
+            match ferry_core::write_atomic(file, moved.as_bytes()) {
+                Ok(()) => tracing::info!("{} follows Ferry's moved container", file.display()),
+                Err(e) => tracing::warn!("could not update {}: {e:#}", file.display()),
+            }
+        }
+    }
+}
+
 fn node_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
     let local = app.path().app_local_data_dir()?.join("node");
     let roaming = app.path().app_data_dir()?.join("node");
@@ -877,8 +894,18 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         settings
     };
 
-    let mut config = Config::new(node_dir(app)?);
+    let node_dir = node_dir(app)?;
+    // iOS may move Ferry's container on an update: paths saved before point at the old one.
+    #[cfg(target_os = "ios")]
+    follow_moved_container(&[
+        node_dir.join("registry.json"),
+        config_dir.join("saved.json"),
+    ]);
+    let mut config = Config::new(node_dir);
     config.relay = settings.relay.clone();
+    // iOS may move Ferry's files, and the store would lose track of files it only refers to;
+    // it keeps its own copy instead (the staging copy is deleted, see `mobile_send.rs`).
+    config.keep_shared_data = cfg!(target_os = "ios");
     // With short links off, the link service is only asked to remove codes registered before.
     config.short_links = settings.short_links;
     // `load_settings` never pairs hiding the IP address with no relays.
@@ -909,11 +936,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         settings_path,
         pending_links: Mutex::new(Vec::new()),
     });
-    #[cfg(target_os = "android")]
+    #[cfg(mobile)]
     {
-        app.manage(android::Phone::load(config_dir.join("saved.json")));
-        android::start(app.handle());
-        android_send::start(app.handle(), &app.path().app_local_data_dir()?);
+        app.manage(mobile_receive::Phone::load(config_dir.join("saved.json")));
+        mobile_receive::start(app.handle());
+        mobile_send::start(app.handle(), &app.path().app_local_data_dir()?);
     }
 
     #[cfg(desktop)]
@@ -993,10 +1020,10 @@ pub fn run() {
     let app = app
         .plugin(tauri_plugin_barcode_scanner::init())
         .plugin(tauri_plugin_fs::init());
+    #[cfg(mobile)]
+    let app = app.plugin(tauri_plugin_ferry_mobile::init());
     #[cfg(target_os = "android")]
-    let app = app
-        .plugin(tauri_plugin_ferry_mobile::init())
-        .plugin(android_updates::init());
+    let app = app.plugin(android_updates::init());
     #[cfg(desktop)]
     let app = app.on_page_load(|webview, payload| {
         // Not when startup failed: its error dialog is all there is to show.
@@ -1070,22 +1097,22 @@ pub fn run() {
             android_updates::install_update,
             take_pending_links,
             app_info,
-            #[cfg(target_os = "android")]
-            android::saved_downloads,
-            #[cfg(target_os = "android")]
-            android::open_download,
-            #[cfg(target_os = "android")]
-            android::share_download,
-            #[cfg(target_os = "android")]
-            android::retry_save,
-            #[cfg(target_os = "android")]
-            android_send::pick_items,
-            #[cfg(target_os = "android")]
-            android_send::take_incoming,
-            #[cfg(target_os = "android")]
-            android_send::share_items,
-            #[cfg(target_os = "android")]
-            android_send::share_link,
+            #[cfg(mobile)]
+            mobile_receive::saved_downloads,
+            #[cfg(mobile)]
+            mobile_receive::open_download,
+            #[cfg(mobile)]
+            mobile_receive::share_download,
+            #[cfg(mobile)]
+            mobile_receive::retry_save,
+            #[cfg(mobile)]
+            mobile_send::pick_items,
+            #[cfg(mobile)]
+            mobile_send::take_incoming,
+            #[cfg(mobile)]
+            mobile_send::share_items,
+            #[cfg(mobile)]
+            mobile_send::share_link,
             open_project_page,
             open_third_party_notices,
         ])

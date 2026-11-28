@@ -100,8 +100,13 @@
       <h2>Downloads</h2>
       {#if isMobile()}
         <p class="muted hint">
-          Received files are saved to <span class="code">Downloads/Ferry</span>, where your Files app and other apps
-          can find them.
+          {#if app.info?.platform === "ios"}
+            Received files are saved in the Files app, under <span class="code">On My iPhone › Ferry</span>, where
+            other apps can open them too.
+          {:else}
+            Received files are saved to <span class="code">Downloads/Ferry</span>, where your Files app and other apps
+            can find them.
+          {/if}
         </p>
       {:else}
         <div class="field">

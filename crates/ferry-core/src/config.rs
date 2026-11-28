@@ -88,6 +88,11 @@ pub struct Config {
     /// answers, to check the fallback to the relay).
     #[doc(hidden)]
     pub lan_offer: Option<Vec<std::net::SocketAddr>>,
+    /// Copy shared files into the blob store instead of serving them from where they are.
+    /// For platforms that may move an app's files between launches (iOS moves its container
+    /// on updates), where a path recorded now can be gone later. Shares then don't depend on
+    /// their source files at all, so the caller may delete them once the share exists.
+    pub keep_shared_data: bool,
 }
 
 impl Config {
@@ -104,6 +109,7 @@ impl Config {
             lan_loopback: false,
             lan_direct: true,
             lan_offer: None,
+            keep_shared_data: false,
         }
     }
 
@@ -121,6 +127,7 @@ impl Config {
             lan_loopback: true,
             lan_direct: true,
             lan_offer: None,
+            keep_shared_data: false,
         }
     }
 }

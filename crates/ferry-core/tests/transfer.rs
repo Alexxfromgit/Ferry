@@ -1227,3 +1227,47 @@ async fn previews_carry_a_sample_of_names_and_the_full_count() {
     router.shutdown().await.unwrap();
     receiver.shutdown().await.unwrap();
 }
+
+/// iOS moves an app's files on updates. A share whose data the store keeps survives its source
+/// files being deleted and its data folder moving: after a restart in the new place it turns on
+/// and downloads as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn kept_share_survives_deleted_sources_and_a_moved_data_folder() {
+    init_tracing();
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("staging/clip.mov");
+    std::fs::create_dir_all(src.parent().unwrap()).unwrap();
+    let data = content(2 * 1024 * 1024 + 5, 7);
+    std::fs::write(&src, &data).unwrap();
+
+    let before = tmp.path().join("container-A/ferry");
+    let mut config = Config::local_only(&before);
+    config.keep_shared_data = true;
+    let sender = Node::start(config).await.unwrap();
+    let share = sender.create_share(vec![src.clone()]).await.unwrap();
+    sender.shutdown().await.unwrap();
+
+    // The app deletes its staging copy; then iOS moves the container.
+    std::fs::remove_dir_all(src.parent().unwrap()).unwrap();
+    let after = tmp.path().join("container-B/ferry");
+    std::fs::create_dir_all(after.parent().unwrap()).unwrap();
+    std::fs::rename(&before, &after).unwrap();
+
+    let mut config = Config::local_only(&after);
+    config.keep_shared_data = true;
+    let sender = Node::start(config).await.unwrap();
+    sender.set_share_paused(&share.id, true).await.unwrap();
+    let on = sender.set_share_paused(&share.id, false).await.unwrap();
+    assert!(!on.paused);
+
+    let receiver = node(&tmp.path().join("receiver")).await;
+    let link = ShareLink::parse(&on.link).unwrap();
+    let dest = tmp.path().join("downloads");
+    let started = receiver.start_download(&link, None, dest).await.unwrap();
+    let done = wait_for_end(&receiver, &started.id).await;
+    assert_eq!(done.status, DownloadStatus::Completed, "{:?}", done.error);
+    assert_eq!(std::fs::read(done.saved_path.unwrap()).unwrap(), data);
+
+    sender.shutdown().await.unwrap();
+    receiver.shutdown().await.unwrap();
+}

@@ -4,7 +4,7 @@
 //! that copy, which is served in place and deleted when the share is removed.
 //!
 //! Shares keep the phone reachable: while any is on, the transfer notification (and its
-//! foreground service) stays up with a "Stop sharing" button; see `android.rs`. So does
+//! foreground service) stays up with a "Stop sharing" button; see `mobile_receive.rs`. So does
 //! getting a share ready, from the first copied byte to the last hashed one.
 //!
 //! Sharing the same files again gives the same share (its id is the content's hash), and both
@@ -26,7 +26,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_ferry_mobile::{FerryMobileExt, MobileEvent};
 
-use crate::{AppState, CmdResult, android, fail};
+use crate::{AppState, CmdResult, fail, mobile_receive};
 
 /// Files shared to Ferry from another app are waiting (payload: none; see `take_incoming`).
 const INCOMING_EVENT: &str = "ferry-incoming";
@@ -34,6 +34,16 @@ const INCOMING_EVENT: &str = "ferry-incoming";
 const STAGING_EVENT: &str = "ferry-staging";
 /// Something to tell the user that didn't come from a command (payload: the text).
 const NOTICE_EVENT: &str = "ferry-notice";
+/// Shown when the phone stops letting Ferry share in the background.
+#[cfg(target_os = "android")]
+const TIMEOUT_NOTICE: &str = "Android ended background sharing for today, so Ferry turned your \
+                              shares off. Turn them on again to keep sharing.";
+#[cfg(target_os = "ios")]
+const TIMEOUT_NOTICE: &str = "iOS stopped Ferry in the background, so Ferry turned your shares \
+                              off. Turn them on again to keep sharing.";
+/// Shown when iOS suspended Ferry in the background (shares stay on).
+const BACKGROUND_NOTICE: &str = "iOS paused Ferry while it was in the background, so nobody could \
+                                 download from you then. Keep Ferry open while someone downloads.";
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -256,7 +266,7 @@ pub fn start(app: &AppHandle, data_dir: &Path) {
             .ferry_mobile()
             .watch(move |event| on_mobile_event(&events, event))
         {
-            tracing::warn!("could not listen to Android: {e}");
+            tracing::warn!("could not listen to the phone: {e}");
         }
     });
 }
@@ -278,13 +288,11 @@ fn on_mobile_event(app: &AppHandle, event: MobileEvent) {
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 turn_off_shares(&app).await;
-                app.emit(
-                    NOTICE_EVENT,
-                    "Android ended background sharing for today, so Ferry turned your shares off. \
-                     Turn them on again to keep sharing.",
-                )
-                .ok();
+                app.emit(NOTICE_EVENT, TIMEOUT_NOTICE).ok();
             });
+        }
+        MobileEvent::BackgroundEnded => {
+            app.emit(NOTICE_EVENT, BACKGROUND_NOTICE).ok();
         }
         MobileEvent::StageProgress {
             done_bytes,
@@ -342,11 +350,13 @@ pub async fn share_items(app: AppHandle, uris: Vec<String>) -> CmdResult<ShareIn
     }
     // Copying and hashing can take a while: keep Ferry running if the user leaves it. The
     // service must start now, while Ferry is on screen; Android refuses later.
-    let _preparing = android::Preparing::start(&app);
+    let _preparing = mobile_receive::Preparing::start(&app);
     let outgoing = app.state::<Outgoing>();
     let (name, dir) = outgoing.new_dir().map_err(fail)?;
     let result = stage_and_share(&app, uris, &dir).await;
     match &result {
+        // The store keeps its own copy on iOS (`Config::keep_shared_data`).
+        Ok(_) if cfg!(target_os = "ios") => remove_dir(&dir),
         Ok(share) => {
             let files = app
                 .state::<AppState>()

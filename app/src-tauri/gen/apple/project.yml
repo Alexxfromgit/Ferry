@@ -1,0 +1,201 @@
+name: ferry-desktop
+options:
+  bundleIdPrefix: com.xenvaultinteractive.ferry.app
+  deploymentTarget:
+    iOS: 26.0
+fileGroups: [../../src]
+packages:
+  # ferry-mobile's Swift package: the widget links its FerryMobileCore (the activity's type).
+  FerryMobile:
+    path: ../../plugins/ferry-mobile/ios
+configs:
+  debug: debug
+  release: release
+settings:
+  base:
+    # The Live Activity extension's version, which must match the app's (Tauri writes the
+    # app's from tauri.conf.json). Release Please keeps it in step.
+    # Every target signs with the team in tauri.conf.json (bundle > iOS > developmentTeam);
+    # Tauri only sets it on the app.
+    DEVELOPMENT_TEAM: LHVCC36XR3
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: 0.3.0 # x-release-please-version
+    CURRENT_PROJECT_VERSION: 0.3.0 # x-release-please-version
+settingGroups:
+  app:
+    base:
+      PRODUCT_NAME: Ferry
+      PRODUCT_BUNDLE_IDENTIFIER: com.xenvaultinteractive.ferry.app
+targetTemplates:
+  app:
+    type: application
+    sources:
+      - path: Sources
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+    settings:
+      groups: [app]
+targets:
+  ferry-desktop_iOS:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Assets.xcassets
+      # Exclude built static libs: regenerating with xcodegen after a build
+      # otherwise turns the per-configuration libapp.a copies into colliding
+      # resources ("Multiple commands produce …/libapp.a"). They are linked
+      # via LIBRARY_SEARCH_PATHS, never bundled as resources.
+      - path: Externals
+        excludes: ["**/*.a"]
+      - path: ferry-desktop_iOS
+      - path: assets
+        buildPhase: resources
+        type: folder
+      - path: LaunchScreen.storyboard
+    info:
+      path: ferry-desktop_iOS/Info.plist
+      properties:
+        LSRequiresIPhoneOS: true
+        UILaunchStoryboardName: LaunchScreen
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        CFBundleShortVersionString: 0.3.0
+        CFBundleVersion: "0.3.0"
+    entitlements:
+      path: ferry-desktop_iOS/ferry-desktop_iOS.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.xenvaultinteractive.ferry
+    scheme:
+      environmentVariables:
+        RUST_BACKTRACE: full
+        RUST_LOG: info
+      testTargets:
+        - FerryUITests
+    settings:
+      base:
+        ENABLE_BITCODE: false
+        TARGETED_DEVICE_FAMILY: "1"
+        ARCHS: [arm64]
+        VALID_ARCHS: arm64 
+        LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
+        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+      groups: [app]
+    dependencies:
+      - target: FerryLiveActivity
+      - target: FerryShare
+      - framework: libapp.a
+        embed: false
+      - sdk: CoreGraphics.framework
+      - sdk: Metal.framework
+      - sdk: MetalKit.framework
+      - sdk: QuartzCore.framework
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
+      - sdk: UIKit.framework
+      - sdk: WebKit.framework
+    preBuildScripts:
+      - script: |
+          # UI test runs reuse the library the last `tauri ios build` made (see FerryUITests).
+          if [ "${FERRY_SKIP_RUST_BUILD:-}" = 1 ]; then exit 0; fi
+          npm run -- tauri ios xcode-script -v --platform "${PLATFORM_DISPLAY_NAME:?}" --sdk-root "${SDKROOT:?}" --framework-search-paths "${FRAMEWORK_SEARCH_PATHS:?}" --header-search-paths "${HEADER_SEARCH_PATHS:?}" --gcc-preprocessor-definitions "${GCC_PREPROCESSOR_DEFINITIONS:-}" --configuration "${CONFIGURATION:?}" ${FORCE_COLOR} ${ARCHS:?}
+        name: Build Rust Code
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(SRCROOT)/Externals/x86_64/${CONFIGURATION}/libapp.a
+          - $(SRCROOT)/Externals/arm64/${CONFIGURATION}/libapp.a
+  # End-to-end flows, driven through the UI. Build the app with `tauri ios build` first, then
+  # run them with FERRY_SKIP_RUST_BUILD=1 (see CONTRIBUTING.md).
+  FerryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: FerryUITests
+    dependencies:
+      - target: ferry-desktop_iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xenvaultinteractive.ferry.app.uitests
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+  # The Live Activity on the Lock Screen and in the Dynamic Island.
+  FerryLiveActivity:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FerryLiveActivity
+    dependencies:
+      - package: FerryMobile
+        product: FerryMobileCore
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+      - sdk: ActivityKit.framework
+    info:
+      path: FerryLiveActivity/Info.plist
+      properties:
+        CFBundleDisplayName: Ferry
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: FerryLiveActivity/FerryLiveActivity.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.xenvaultinteractive.ferry
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xenvaultinteractive.ferry.app.LiveActivity
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        SKIP_INSTALL: YES
+  # "Ferry" in other apps' share sheets: copies the files into the App Group for the app.
+  FerryShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: FerryShare
+    dependencies:
+      - package: FerryMobile
+        product: FerryMobileCore
+      - sdk: SwiftUI.framework
+      - sdk: UniformTypeIdentifiers.framework
+    info:
+      path: FerryShare/Info.plist
+      properties:
+        CFBundleDisplayName: Ferry
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 100
+              NSExtensionActivationSupportsImageWithMaxCount: 100
+              NSExtensionActivationSupportsMovieWithMaxCount: 100
+    entitlements:
+      path: FerryShare/FerryShare.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.xenvaultinteractive.ferry
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.xenvaultinteractive.ferry.app.ShareExtension
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "6.0"
+        SKIP_INSTALL: YES

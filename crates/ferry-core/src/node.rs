@@ -220,6 +220,8 @@ struct Inner {
     lan_router: Option<Router>,
     hide_ip: bool,
     lan_loopback: bool,
+    /// [`Config::keep_shared_data`]: shared files are copied into the store.
+    keep_shared_data: bool,
     /// While hiding the IP address: the local networks the local endpoint is bound to. It
     /// only ever reaches addresses inside them, never through a router.
     lan_nets: Vec<ipnet::Ipv4Net>,
@@ -496,6 +498,7 @@ impl Node {
                 lan_router,
                 hide_ip: config.hide_ip,
                 lan_loopback: config.lan_loopback,
+                keep_shared_data: config.keep_shared_data,
                 lan_nets,
                 lan_offer: config.lan_offer.clone(),
                 lan_direct: config.lan_direct,
@@ -850,6 +853,12 @@ impl Node {
         };
 
         let store = self.inner.store.clone();
+        // Served from where they are, unless the store keeps its own copy.
+        let mode = if self.inner.keep_shared_data {
+            ImportMode::Copy
+        } else {
+            ImportMode::TryReference
+        };
         let mut entries = n0_future::stream::iter(sources.into_iter().enumerate())
             .map(|(index, (name, path, size, item))| {
                 let store = store.clone();
@@ -860,7 +869,7 @@ impl Node {
                     let mut stream = store
                         .add_path_with_opts(AddPathOptions {
                             path,
-                            mode: ImportMode::TryReference,
+                            mode,
                             format: BlobFormat::Raw,
                         })
                         .stream()
@@ -1212,9 +1221,14 @@ impl Node {
             let lists = self.inner.file_lists.clone();
             let sources = share.source_paths.clone();
             let list_id = id.clone();
+            // With its own copy the store doesn't need the source files any more.
+            let check = !self.inner.keep_shared_data;
             let files = tokio::task::spawn_blocking(move || {
                 let files = lists.read_listed(&list_id)?;
-                verify_sources(&sources, &files).map(|()| files)
+                if check {
+                    verify_sources(&sources, &files)?;
+                }
+                anyhow::Ok(files)
             })
             .await??;
             Some(files.iter().map(|f| f.size).collect())

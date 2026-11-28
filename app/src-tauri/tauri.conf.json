@@ -60,6 +60,10 @@
       "../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../node_modules/@fontsource-variable/recursive/LICENSE": "LICENSE-Recursive.txt"
     },
+    "iOS": {
+      "minimumSystemVersion": "26.0",
+      "developmentTeam": "LHVCC36XR3"
+    },
     "macOS": {
       "signingIdentity": "-",
       "files": {

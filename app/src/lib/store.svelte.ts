@@ -412,10 +412,21 @@ export function isMobile(): boolean {
   return app.info?.mobile ?? false;
 }
 
+/** Where a phone keeps received files, as people call it there. */
+export function downloadsName(): string {
+  return app.info?.platform === "ios" ? "Files" : "Downloads";
+}
+
+/** A saved download's location (`Download/Ferry/…` on Android, `Ferry/…` on iOS) for display. */
+export function savedLocation(location: string): string {
+  if (app.info?.platform === "ios") return `On My iPhone › ${location.replaceAll("/", " › ")}`;
+  return location.replace(/^Download\//, "Downloads/");
+}
+
 async function initRest() {
   app.info = await api.appInfo();
   if (isMobile()) app.view = "receive";
-  if (app.info.platform === "android") {
+  if (isMobile()) {
     await listen("ferry-saved", () => void loadSaved());
     await loadSaved();
     await listen<{ doneBytes: number; totalBytes: number }>("ferry-staging", (e) => {
@@ -452,5 +463,5 @@ async function initRest() {
   setInterval(refreshStatus, 4000);
   await takeIncoming();
   // Files shared to Ferry before the UI was listening (Ferry was opened from a Share menu).
-  if (app.info.platform === "android") takeSharedFiles();
+  if (isMobile()) takeSharedFiles();
 }

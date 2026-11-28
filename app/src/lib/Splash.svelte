@@ -24,9 +24,9 @@
   const STILL_HOLD = 700;
   const DESKTOP_PACE = 0.65;
 
-  // app.info (and so isMobile) isn't loaded when this mounts; the Android WebView says so itself.
-  const android = typeof navigator !== "undefined" && navigator.userAgent.includes("Android");
-  const small = $derived(phone || android);
+  // app.info (and so isMobile) isn't loaded when this mounts; the phone's web view says so itself.
+  const handset = typeof navigator !== "undefined" && /Android|iPhone/.test(navigator.userAgent);
+  const small = $derived(phone || handset);
   const reduced = motion(1) === 0;
 
   // The intro plays once per launch. A reload (F5 on desktop) shows a still frame only while

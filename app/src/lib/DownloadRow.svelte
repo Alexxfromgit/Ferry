@@ -2,7 +2,7 @@
   import { ask } from "./dialogs";
   import { api, message } from "./api";
   import { bytes, duration, shortId } from "./format";
-  import { app, isMobile, toast } from "./store.svelte";
+  import { app, downloadsName, isMobile, savedLocation, toast } from "./store.svelte";
   import type { DownloadInfo } from "./types";
 
   let { download }: { download: DownloadInfo } = $props();
@@ -28,9 +28,9 @@
         return "Saving files…";
       case "completed":
         if (isMobile()) {
-          if (saved?.state === "saved") return `${bytes(d.totalBytes)} · ${saved.location.replace(/^Download\//, "Downloads/")}`;
-          if (saved?.state === "failed") return `Couldn't save to Downloads: ${saved.error}`;
-          return "Saving to Downloads…";
+          if (saved?.state === "saved") return `${bytes(d.totalBytes)} · ${savedLocation(saved.location)}`;
+          if (saved?.state === "failed") return `Couldn't save to ${downloadsName()}: ${saved.error}`;
+          return `Saving to ${downloadsName()}…`;
         }
         return `${bytes(d.totalBytes)}, saved`;
       case "paused":
@@ -153,6 +153,7 @@
     flex: 1;
     min-width: 0;
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
 

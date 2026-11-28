@@ -41,7 +41,7 @@
   }
 
   async function pick(directory: boolean) {
-    // Phones pick through Android's own pickers; Ferry copies what is picked, then shares it.
+    // Phones pick through the system's own pickers; Ferry copies what is picked, then shares it.
     if (isMobile()) return shareFromPhone(directory ? "folder" : "files");
     const picked = await open({ multiple: true, directory });
     if (!picked) return;

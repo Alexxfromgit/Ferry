@@ -2,11 +2,13 @@
 //! saving received files into the shared Downloads collection, opening and sharing them,
 //! picking files to send and copying them into Ferry's storage, receiving files from other
 //! apps' Share menus, and a foreground service that keeps transfers and shares alive with the
-//! screen off. Android reports back through the channel given to [`FerryMobile::watch`].
+//! screen off (on iOS: a Live Activity and the background time iOS allows). The phone reports
+//! back through the channel given to [`FerryMobile::watch`].
 //!
-//! Android only for now; iOS gets a Swift counterpart later.
+//! The Android half is Kotlin (`android/`), the iOS half Swift (`ios/`); both implement the
+//! same commands with the same arguments and results.
 
-#![cfg(target_os = "android")]
+#![cfg(mobile)]
 
 use serde::{
     Deserialize, Serialize,
@@ -18,15 +20,19 @@ use tauri::{
     plugin::{Builder, PluginHandle, TauriPlugin},
 };
 
+#[cfg(target_os = "android")]
 const PLUGIN_IDENTIFIER: &str = "com.xenvaultinteractive.ferry.mobile";
 
-/// A file saved into Downloads.
+#[cfg(target_os = "ios")]
+tauri::ios_plugin_binding!(init_plugin_ferry_mobile);
+
+/// A file saved where the phone keeps received files.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SavedFile {
-    /// `content://` URI of the saved file.
+    /// The saved file: a `content://` URI on Android, a `file://` URL on iOS.
     pub uri: String,
-    /// The name Android saved it under (it adds ` (1)` when the name is taken).
+    /// The name it was saved under (` (1)` is added when the name is taken).
     pub name: String,
 }
 
@@ -40,9 +46,11 @@ pub struct TransferStatus {
     pub text: String,
     pub progress: Option<u8>,
     pub sharing: bool,
+    /// Something is downloading: iOS may keep Ferry running in the background for it.
+    pub downloading: bool,
 }
 
-/// What Android tells Ferry, through the channel given to [`FerryMobile::watch`].
+/// What the phone tells Ferry, through the channel given to [`FerryMobile::watch`].
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(
     tag = "type",
@@ -56,8 +64,12 @@ pub enum MobileEvent {
     SharedNothing,
     /// The notification's "Stop sharing" button.
     StopSharing,
-    /// Android ended the foreground service after its daily limit.
+    /// The phone stopped letting Ferry run in the background: Android's daily limit for the
+    /// foreground service, or the end of the background time iOS gives an app.
     Timeout,
+    /// iOS is about to suspend Ferry in the background: shares can't be reached, and transfers
+    /// stop, until Ferry is opened again. Shares stay on, so their links work again then.
+    BackgroundEnded,
     /// Progress of [`FerryMobile::stage`].
     StageProgress { done_bytes: u64, total_bytes: u64 },
 }
@@ -119,7 +131,7 @@ struct TransferArgs<'a> {
     status: Option<&'a TransferStatus>,
 }
 
-/// Handle to the Android side. Calls block until Android answers, so make them from a
+/// Handle to the phone side. Calls block until the phone answers, so make them from a
 /// blocking thread.
 pub struct FerryMobile<R: Runtime>(PluginHandle<R>);
 
@@ -130,7 +142,8 @@ impl<R: Runtime> FerryMobile<R> {
             .map_err(|e| e.to_string())
     }
 
-    /// Copy `path` into `relative_dir` (which starts with `Download/`) of shared storage.
+    /// Copy `path` into `relative_dir` (see `phone::DOWNLOADS_DIR`): of shared storage on
+    /// Android, of the app's Documents folder (shown in Files) on iOS.
     pub fn save_to_downloads(&self, path: &str, relative_dir: &str) -> Result<SavedFile, String> {
         self.call("saveToDownloads", SaveArgs { path, relative_dir })
     }
@@ -150,7 +163,7 @@ impl<R: Runtime> FerryMobile<R> {
         self.call::<Ignored>("showDownloads", ()).map(drop)
     }
 
-    /// Receive Android's events. Files shared to Ferry before this call arrive right away.
+    /// Receive the phone's events. Files shared to Ferry before this call arrive right away.
     pub fn watch(
         &self,
         on_event: impl Fn(MobileEvent) + Send + Sync + 'static,
@@ -162,7 +175,7 @@ impl<R: Runtime> FerryMobile<R> {
             };
             match parsed {
                 Ok(event) => on_event(event),
-                Err(e) => tracing::warn!("unexpected event from Android: {e}"),
+                Err(e) => tracing::warn!("unexpected event from the phone: {e}"),
             }
             Ok(())
         });
@@ -175,7 +188,7 @@ impl<R: Runtime> FerryMobile<R> {
         self.call::<Picked>("pickFiles", ()).map(|p| p.uris)
     }
 
-    /// Let the user pick a folder (a `content://` tree URI). `None` when they cancel.
+    /// Let the user pick a folder (a `content://` tree URI on Android). `None` when they cancel.
     pub fn pick_folder(&self) -> Result<Option<String>, String> {
         self.call::<Picked>("pickFolder", ())
             .map(|p| p.uris.into_iter().next())
@@ -221,7 +234,10 @@ impl<R: Runtime, T: Manager<R>> FerryMobileExt<R> for T {
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("ferry-mobile")
         .setup(|app, api| {
+            #[cfg(target_os = "android")]
             let handle = api.register_android_plugin(PLUGIN_IDENTIFIER, "FerryMobilePlugin")?;
+            #[cfg(target_os = "ios")]
+            let handle = api.register_ios_plugin(init_plugin_ferry_mobile)?;
             app.manage(FerryMobile(handle));
             Ok(())
         })

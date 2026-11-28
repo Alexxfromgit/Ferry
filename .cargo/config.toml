@@ -1,0 +1,5 @@
+[env]
+# The oldest iOS Ferry supports (bundle > iOS > minimumSystemVersion in tauri.conf.json). Xcode
+# sets this for its own builds; plain `cargo` runs need it too, or Tauri builds the plugins'
+# Swift code for iOS 13. An environment variable of the same name wins.
+IPHONEOS_DEPLOYMENT_TARGET = "26.0"
