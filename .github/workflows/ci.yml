@@ -103,6 +103,45 @@ jobs:
       - name: Check each channel's package, permissions and libraries
         run: node scripts/android-release.mjs check-channels "$RUNNER_TEMP/ferry-play.apk" "$RUNNER_TEMP/ferry-direct.apk"
 
+  ios:
+    name: iOS (simulator build, Swift tests)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ios
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - run: npm --prefix app ci
+      - name: Clippy for iOS
+        run: cargo clippy --locked -p ferry-desktop --target aarch64-apple-ios -- -D warnings
+      - name: The Xcode project matches project.yml
+        working-directory: app/src-tauri/gen/apple
+        run: |
+          xcodegen generate
+          git diff --exit-code -- ferry-desktop.xcodeproj
+      - name: Build the app with its extensions for the simulator
+        run: npm --prefix app run tauri ios build -- --target aarch64-sim --debug --ci
+      - name: Swift tests (ferry-mobile's iOS package)
+        working-directory: app/src-tauri/plugins/ferry-mobile/ios
+        run: |
+          sim=$(xcrun simctl list devices available -j | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))][0].udid')
+          xcodebuild test -scheme tauri-plugin-ferry-mobile-Package -destination "platform=iOS Simulator,id=$sim" -quiet
+
   msrv:
     name: Minimum Rust version (core and CLI)
     runs-on: ubuntu-22.04
