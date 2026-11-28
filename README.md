@@ -38,8 +38,13 @@ Every release lists its checksums in `SHA256SUMS.txt` and carries GitHub build a
 - **Works across networks.** Ferry connects directly when it can; when a network blocks that, an
   encrypted relay passes the data along without being able to read it.
 - **Resumes.** An interrupted download picks up where it stopped.
-- **Share it your way.** A link, a QR code, or a `.ferry` ticket file, optionally protected with a
-  password.
+- **Share it your way.** A short link like `ferry.xenvaultinteractive.com/s/K7X2-QP9A-4MZT`, a
+  QR code, or a `.ferry` ticket file. Links name your device and the share, not your IP
+  address (unless relays are turned off). [Share links](docs/LINKS.md)
+- **Passwords.** Lock a share with a password; your Ferry checks it before anyone gets in.
+- **Hide my IP address.** Devices on other networks reach you only through the relay, so they
+  never learn your IP address; devices on your own network still connect directly.
+  [How it works](docs/NETWORKING.md#hide-my-ip-address-settings--connections)
 - **Phones too.** On Android, share to Ferry from any app's Share menu, scan a QR code to receive,
   and find received files in Downloads/Ferry.
 - **Stays current.** Signed in-app updates on Windows, macOS, the Linux AppImage and Android.
@@ -54,10 +59,11 @@ Every release lists its checksums in `SHA256SUMS.txt` and carries GitHub build a
    from your device, directly or through a relay. Keep Ferry running with sharing on until
    they finish.
 
-Treat tickets like passwords. Anyone with an active ticket can request the share, and the
-ticket includes the sender's device ID and IP addresses. Ferry also publishes each device's
-home relay (not its IP addresses) through iroh's public discovery service so tickets keep
-working when a device changes networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.md)
+Treat links like keys. Anyone with an active link can download the share unless it has a
+password. A link names the sender's device and a random token for the share; it carries no IP
+addresses, unless relays are turned off, when it has to carry the sender's direct addresses. Ferry publishes each device's home relay, not its IP
+addresses, through iroh's public discovery service so links keep working when a device changes
+networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.md)
 
 ## Platforms
 
@@ -80,9 +86,9 @@ automatically or on demand.
    into **Receive**. Preview the share and select **Download**.
 4. On the sender's device, turn sharing off when you want to revoke access.
 
-**Save with password** encrypts a ticket file and its contents. Use a strong passphrase and
-send it separately. A link, QR code, or ordinary ticket for the same share still grants access
-on its own.
+**Require a password** locks the share: whoever opens its link, QR code or ticket file has to
+enter the password, and your Ferry checks it, so guesses can only be made online and slowly. Use
+something hard to guess and send it separately from the link.
 
 ### Command line
 
@@ -97,8 +103,9 @@ ferry status
 ```
 
 Keep the share command running until the transfer finishes. Run `ferry --help` for
-relay and data directory options. Add `--protect` to `share` to save an encrypted ticket;
-both `share` and `get` then prompt for the password without echoing it.
+relay and data directory options. Add `--password` to `share` to lock the share; `get` asks
+for the password when the sender wants one. Both prompt without echoing it, or read
+`FERRY_SHARE_PASSWORD` in scripts.
 
 ## Build from source
 
