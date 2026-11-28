@@ -88,10 +88,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # ARM64 builds run natively on GitHub's Arm runners, like the others.
           - { platform: windows-x64, os: windows-latest, extensions: 'msi,exe', updater_extensions: 'msi,exe' }
+          - { platform: windows-arm64, os: windows-11-arm, extensions: 'msi,exe', updater_extensions: 'msi,exe' }
           - { platform: macos-arm64, os: macos-15, extensions: 'dmg,pkg,app.tar.gz', updater_extensions: app.tar.gz }
           - { platform: macos-x64, os: macos-15-intel, extensions: 'dmg,pkg,app.tar.gz', updater_extensions: app.tar.gz }
-          - { platform: linux-x64, os: ubuntu-22.04, extensions: 'deb,AppImage', updater_extensions: AppImage }
+          - { platform: linux-x64, os: ubuntu-22.04, extensions: 'deb,rpm,AppImage', updater_extensions: AppImage }
+          - { platform: linux-arm64, os: ubuntu-22.04-arm, extensions: 'deb,rpm,AppImage', updater_extensions: AppImage }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:

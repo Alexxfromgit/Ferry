@@ -285,7 +285,7 @@
       </div>
     {/if}
     {#if updates.info?.support === "packageManager"}
-      <p class="muted hint">Install the latest Ferry .deb through your package manager.</p>
+      <p class="muted hint">Install the latest Ferry package (.deb or .rpm) through your package manager.</p>
     {:else if updates.info?.support === "unavailable"}
       <p class="muted hint">In-app updates are available in supported GitHub release builds.</p>
     {/if}

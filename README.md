@@ -21,21 +21,29 @@ Latest version: **0.3.0** · [Release notes][notes] · [All releases](https://gi
 | Platform | Download | Also available |
 | --- | --- | --- |
 | Windows x64 | [Installer (.exe)][windows-x64-exe] | [.msi][windows-x64-msi] |
+| Windows ARM64 | [Installer (.exe)][windows-arm64-exe] | [.msi][windows-arm64-msi] |
 | macOS, Apple silicon | [Disk image (.dmg)][macos-arm64-dmg] | [.pkg][macos-arm64-pkg] |
 | macOS, Intel | [Disk image (.dmg)][macos-x64-dmg] | [.pkg][macos-x64-pkg] |
-| Linux x64 | [AppImage][linux-x64-appimage] | [.deb][linux-x64-deb] |
+| Linux x64 | [AppImage][linux-x64-appimage] | [.deb][linux-x64-deb] · [.rpm][linux-x64-rpm] |
+| Linux ARM64 | [AppImage][linux-arm64-appimage] | [.deb][linux-arm64-deb] · [.rpm][linux-arm64-rpm] |
 | Android 10+ | [APK from ferry.xenvaultinteractive.com](https://ferry.xenvaultinteractive.com/android) | |
 
 <!-- Release Please replaces only the first version on each line, so every line here has one. -->
 [notes]: https://github.com/Alexxfromgit/Ferry/releases/tag/v0.3.0
 [windows-x64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-x64.exe
 [windows-x64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-x64.msi
+[windows-arm64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-arm64.exe
+[windows-arm64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-arm64.msi
 [macos-arm64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-arm64.dmg
 [macos-arm64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-arm64.pkg
 [macos-x64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-x64.dmg
 [macos-x64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-x64.pkg
 [linux-x64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.AppImage
 [linux-x64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.deb
+[linux-x64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.rpm
+[linux-arm64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.AppImage
+[linux-arm64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.deb
+[linux-arm64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.rpm
 
 <!-- x-release-please-end -->
 
@@ -82,7 +90,9 @@ networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.
 | --- | --- | --- |
 | Windows x64 | In the app | Tested. Installers aren't code-signed yet, so SmartScreen asks you to confirm. |
 | macOS (Apple silicon and Intel) | In the app | Tested. Signed ad hoc but not notarized, so open it with right-click → **Open** the first time. |
-| Linux x64 | AppImage in the app; `.deb` through your package manager | Testing in progress. |
+| Windows ARM64 | In the app | Built and checked by CI on ARM64; not yet tested on a device. Not code-signed, like the x64 installers. |
+| Linux x64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Testing in progress. The `.rpm` is new and not yet tested on a device. |
+| Linux ARM64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Built and checked by CI on ARM64; not yet tested on a device. |
 | Android 10+ | In the app (the APK checks for new versions) | Tested. |
 
 Under **Settings → Updates**, Ferry shows its current version and can check for updates

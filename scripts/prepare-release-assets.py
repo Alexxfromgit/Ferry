@@ -14,19 +14,29 @@ def prepare_assets(directory: Path, tag: str, repository: str, public_key: str) 
     installers = [
         "windows-x64.msi",
         "windows-x64.exe",
+        "windows-arm64.msi",
+        "windows-arm64.exe",
         "macos-arm64.dmg",
         "macos-x64.dmg",
         "macos-arm64.pkg",
         "macos-x64.pkg",
         "linux-x64.deb",
+        "linux-x64.rpm",
         "linux-x64.AppImage",
+        "linux-arm64.deb",
+        "linux-arm64.rpm",
+        "linux-arm64.AppImage",
     ]
+    # The updater's own names: {os}-{arch}-{installer}.
     targets = {
         "windows-x86_64-msi": "windows-x64.msi",
         "windows-x86_64-nsis": "windows-x64.exe",
+        "windows-aarch64-msi": "windows-arm64.msi",
+        "windows-aarch64-nsis": "windows-arm64.exe",
         "darwin-aarch64-app": "macos-arm64.app.tar.gz",
         "darwin-x86_64-app": "macos-x64.app.tar.gz",
         "linux-x86_64-appimage": "linux-x64.AppImage",
+        "linux-aarch64-appimage": "linux-arm64.AppImage",
     }
     key_bytes = b64decode(b64decode(public_key).splitlines()[1])
     if len(key_bytes) != 42:

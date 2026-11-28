@@ -11,7 +11,7 @@ for arg in "$@"; do
         -h|--help)
             echo "Usage: ./build.sh [--check] [--bundle]"
             echo "Builds the desktop app and CLI. --check runs checks and tests; --bundle also builds installers"
-            echo "(.dmg and .pkg on macOS, .deb and .AppImage on Linux)."
+            echo "(.dmg and .pkg on macOS, .deb, .rpm and .AppImage on Linux)."
             exit 0
             ;;
         *) echo "Unknown argument: $arg" >&2; exit 2 ;;
@@ -36,7 +36,7 @@ bundle_args=(--no-bundle)
 if "$bundle"; then
     case "$(uname -s)" in
         Darwin) bundle_args=(--bundles app,dmg) ;; # The .pkg is built from the kept .app.
-        Linux) bundle_args=(--bundles deb,appimage) ;;
+        Linux) bundle_args=(--bundles deb,rpm,appimage) ;;
         *) echo "Use build.ps1 to build Windows installers." >&2; exit 2 ;;
     esac
     if [[ -n "${FERRY_UPDATER_PUBLIC_KEY:-}" ]]; then
