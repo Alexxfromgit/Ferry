@@ -21,9 +21,11 @@ Latest version: **0.2.0** · [Release notes](https://github.com/Alexxfromgit/Fer
 | Platform | Download | Also available |
 | --- | --- | --- |
 | Windows x64 | [Installer (.exe)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-windows-x64.exe) | [.msi](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-windows-x64.msi) |
+| Windows ARM64 | [Installer (.exe)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-windows-arm64.exe) | [.msi](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-windows-arm64.msi) |
 | macOS, Apple silicon | [Disk image (.dmg)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-arm64.dmg) | [.pkg](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-arm64.pkg) |
 | macOS, Intel | [Disk image (.dmg)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-x64.dmg) | [.pkg](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-x64.pkg) |
 | Linux x64 | [AppImage](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-linux-x64.AppImage) | [.deb](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-linux-x64.deb) |
+| Linux ARM64 | [AppImage](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-linux-arm64.AppImage) | [.deb](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-linux-arm64.deb) |
 | Android 10+ | [APK from ferry.xenvaultinteractive.com](https://ferry.xenvaultinteractive.com/android) | |
 
 <!-- x-release-please-end -->
@@ -71,7 +73,9 @@ networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.
 | --- | --- | --- |
 | Windows x64 | In the app | Tested. Installers aren't code-signed yet, so SmartScreen asks you to confirm. |
 | macOS (Apple silicon and Intel) | In the app | Tested. Signed ad hoc but not notarized, so open it with right-click → **Open** the first time. |
+| Windows ARM64 | In the app | Built and checked by CI on ARM64; not yet tested on a device. Not code-signed, like the x64 installers. |
 | Linux x64 | AppImage in the app; `.deb` through your package manager | Testing in progress. |
+| Linux ARM64 | AppImage in the app; `.deb` through your package manager | Built and checked by CI on ARM64; not yet tested on a device. |
 | Android 10+ | In the app (the APK checks for new versions) | Tested. |
 
 Under **Settings → Updates**, Ferry shows its current version and can check for updates

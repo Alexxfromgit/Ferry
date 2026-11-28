@@ -45,10 +45,12 @@ fn support(app: &AppHandle) -> UpdateSupport {
         return UpdateSupport::Unavailable;
     }
 
+    // Releases carry Windows and Linux updates for x64 and ARM64 (see scripts/prepare-release-assets.py).
+    let released_arch = cfg!(any(target_arch = "x86_64", target_arch = "aarch64"));
     let installed = match bundle_type() {
-        Some(BundleType::Msi | BundleType::Nsis) => cfg!(target_arch = "x86_64"),
+        Some(BundleType::Msi | BundleType::Nsis) => released_arch,
         #[cfg(target_os = "linux")]
-        Some(BundleType::AppImage) => cfg!(target_arch = "x86_64") && app.env().appimage.is_some(),
+        Some(BundleType::AppImage) => released_arch && app.env().appimage.is_some(),
         #[cfg(target_os = "macos")]
         Some(BundleType::App) => std::env::current_exe()
             .ok()
