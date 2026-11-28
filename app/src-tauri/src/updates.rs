@@ -31,7 +31,7 @@ pub struct UpdateInfo {
 fn support(app: &AppHandle) -> UpdateSupport {
     use tauri::utils::config::BundleType;
 
-    if bundle_type() == Some(BundleType::Deb) {
+    if matches!(bundle_type(), Some(BundleType::Deb | BundleType::Rpm)) {
         return UpdateSupport::PackageManager;
     }
     let has_key = app

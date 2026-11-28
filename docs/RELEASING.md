@@ -6,7 +6,8 @@ Cargo workspace and lockfile, npm metadata and lockfile, and Tauri version. Merg
 creates a version tag and draft GitHub release.
 
 The Release workflow builds installers for Windows (x64 and ARM64), Apple silicon and Intel
-Macs, and Linux (x64 and ARM64), each natively on a GitHub runner of that architecture. It
+Macs, and Linux (x64 and ARM64: AppImage, .deb and .rpm), each natively on a GitHub runner of
+that architecture. The .deb and .rpm update through the package manager, not in the app. It
 runs CI against the tagged source and publishes the draft when all checks and builds pass.
 It uploads SHA-256 checksums, GitHub build attestations, and a Tauri update feed with signed
 packages for Windows MSI and NSIS and Linux AppImage (x64 and ARM64 each), and both Macs.

@@ -21,8 +21,10 @@ def prepare_assets(directory: Path, tag: str, repository: str, public_key: str) 
         "macos-arm64.pkg",
         "macos-x64.pkg",
         "linux-x64.deb",
+        "linux-x64.rpm",
         "linux-x64.AppImage",
         "linux-arm64.deb",
+        "linux-arm64.rpm",
         "linux-arm64.AppImage",
     ]
     # The updater's own names: {os}-{arch}-{installer}.
