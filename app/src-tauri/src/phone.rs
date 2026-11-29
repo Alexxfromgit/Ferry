@@ -164,6 +164,14 @@ pub fn relative_dir(root: &Path, file: &Path) -> Result<String, String> {
     Ok(dir)
 }
 
+/// Whether a link is the one the Live Activity's Stop sharing button opens (iOS).
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
+pub fn is_stop_sharing_link(link: &str) -> bool {
+    link.trim()
+        .trim_end_matches('/')
+        .eq_ignore_ascii_case("ferry://stop-sharing")
+}
+
 /// Where iOS keeps an app's data: `…/Containers/Data/Application/<UUID>/`. The UUID changes
 /// when iOS moves the container, which it may do on any app update.
 #[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
@@ -213,6 +221,16 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    #[test]
+    fn recognizes_the_stop_sharing_link() {
+        assert!(is_stop_sharing_link("ferry://stop-sharing"));
+        assert!(is_stop_sharing_link(" FERRY://Stop-Sharing/ "));
+        assert!(!is_stop_sharing_link("ferry://s/K7X2QP9A4MZT"));
+        assert!(!is_stop_sharing_link(
+            "https://ferry.xenvaultinteractive.com/stop-sharing"
+        ));
+    }
 
     #[test]
     fn paths_follow_a_moved_container() {

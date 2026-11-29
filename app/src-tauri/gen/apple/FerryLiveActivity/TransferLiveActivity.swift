@@ -1,5 +1,4 @@
 import ActivityKit
-import AppIntents
 import FerryMobileCore
 import SwiftUI
 import WidgetKit
@@ -131,11 +130,15 @@ private struct Details: View {
           .font(.caption).foregroundStyle(.secondary)
       }
       if state.sharing, !state.paused {
-        Button(intent: StopSharingIntent()) {
-          Label("Stop sharing", systemImage: "stop.fill").frame(maxWidth: .infinity)
+        // A link rather than an App Intent: iOS doesn't reliably run a Live Activity's intent
+        // (it never registered Ferry's on an iPhone). Ferry opens and turns its shares off.
+        Link(destination: URL(string: "ferry://stop-sharing")!) {
+          Label("Stop sharing", systemImage: "stop.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 36)
+            .background(Color.ferryMagenta, in: Capsule())
         }
-        .tint(.ferryMagenta)
-        .buttonStyle(.borderedProminent)
       }
     }
   }
@@ -179,19 +182,6 @@ private struct Countdown: View {
 }
 
 // ----------------------------------------------------------------------- actions
-
-/// Stop sharing from the Live Activity, without opening Ferry. It runs in this extension and
-/// tells the app, which turns its shares off now if it is running, or when it next opens.
-struct StopSharingIntent: AppIntent {
-  static let title: LocalizedStringResource = "Stop Sharing"
-  static let description = IntentDescription("Turns off Ferry's shares.")
-  static let isDiscoverable = false
-
-  func perform() async throws -> some IntentResult {
-    FerryShared.requestStopSharing()
-    return .result()
-  }
-}
 
 extension Color {
   /// Ferry's magenta (`--magenta` in the app's CSS).

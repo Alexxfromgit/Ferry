@@ -3,6 +3,7 @@
   import FerryMobileCore
   import Foundation
   import Tauri
+  import UIKit
 
   /// Ferry's one Live Activity: started when something transfers or a share is on, updated as
   /// that changes, ended when nothing is left. People can turn Live Activities off for Ferry
@@ -17,10 +18,17 @@
   final class LiveTransfer {
     private typealias TransferActivity = Activity<TransferActivityAttributes>
 
-    /// The running activity's ID. The activity itself isn't Sendable, so the updates (which
-    /// ActivityKit runs off the main actor) look it up by ID.
+    /// The running activity. Held for as long as it runs: iOS ends an activity whose app lets
+    /// go of it. It isn't Sendable, so the updates (which ActivityKit runs off the main actor)
+    /// look it up by `activityID` instead of taking it along.
+    private var activity: TransferActivity?
     private var activityID: String?
     private var shown: TransferActivityAttributes.ContentState?
+    /// The state to show while no activity could be started yet.
+    private var waiting: TransferActivityAttributes.ContentState?
+    private var observer: NSObjectProtocol?
+    /// Times in a row an activity was discarded right after it started (see `confirm`).
+    private var restarts = 0
     /// The last update sent, which the next one waits for, so they arrive in order.
     private var pending: Task<Void, Never>?
     /// Renews the shown state, so it doesn't go stale while Ferry runs.
@@ -34,6 +42,7 @@
     /// to be suspended and has to wait for it to reach the Lock Screen.
     @discardableResult
     func show(_ state: TransferActivityAttributes.ContentState?) -> Task<Void, Never>? {
+      waiting = nil
       guard state != shown else { return pending }
       shown = state
       guard let state else {
@@ -48,18 +57,64 @@
         return enqueue { await Self.update(id, to: content) }
       }
       guard ActivityAuthorizationInfo().areActivitiesEnabled else { return pending }
+      // Only an active app may start one. Asked while Ferry is still launching, iOS starts the
+      // activity and then discards it a moment later; it starts once Ferry is active.
+      guard UIApplication.shared.applicationState == .active else {
+        shown = nil
+        waiting = state
+        return pending
+      }
       do {
-        activityID =
-          try TransferActivity.request(
-            attributes: TransferActivityAttributes(), content: content, pushType: nil
-          ).id
+        let started = try TransferActivity.request(
+          attributes: TransferActivityAttributes(), content: content, pushType: nil)
+        activity = started
+        activityID = started.id
         keepRenewing()
+        confirm(started.id)
       } catch {
-        // Only an app on screen may start one; the next update while it is tries again.
+        // Only an app on screen may start one, and at launch Ferry asks before it is: it
+        // tries again once it is active, or with the next update.
         Logger.error("could not start the Live Activity: \(error)")
         shown = nil
+        waiting = state
       }
       return pending
+    }
+
+    /// Try again to start the activity that couldn't be started before Ferry was active.
+    func retryWhenActive() {
+      observer = NotificationCenter.default.addObserver(
+        forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        MainActor.assumeIsolated {
+          guard let self, let state = self.waiting else { return }
+          self.show(state)
+        }
+      }
+    }
+
+    /// iOS sometimes discards an activity a moment after starting it, around the time Ferry
+    /// opens. Check that it is still there, and start it again (a few times at most).
+    private func confirm(_ id: String) {
+      Task { [weak self] in
+        try? await Task.sleep(for: .seconds(1))
+        guard let self, self.activityID == id, let state = self.shown else { return }
+        let running = TransferActivity.activities.contains {
+          $0.id == id && $0.activityState == .active
+        }
+        if running {
+          self.restarts = 0
+          return
+        }
+        guard self.restarts < 3 else { return }
+        self.restarts += 1
+        self.renewal?.cancel()
+        self.renewal = nil
+        self.activity = nil
+        self.activityID = nil
+        self.shown = nil
+        self.show(state)
+      }
     }
 
     private func end() {
@@ -67,7 +122,14 @@
       renewal = nil
       guard let id = activityID else { return }
       activityID = nil
-      enqueue { await Self.end(id) }
+      let ending = activity
+      activity = nil
+      let ended = enqueue { await Self.end(id) }
+      // Held (on the main actor) until it has ended.
+      Task {
+        await ended.value
+        withExtendedLifetime(ending) {}
+      }
     }
 
     /// Activities left over from an earlier run, which no longer say anything true.

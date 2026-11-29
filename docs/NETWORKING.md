@@ -167,8 +167,8 @@ Things to know:
   limit.
 - **An iPhone shares only while Ferry is open.** iOS pauses an app about 30 seconds after it
   leaves the screen, and nobody can reach a paused Ferry. The Live Activity (Lock Screen and
-  Dynamic Island) counts those seconds down and has a **Stop sharing** button; when iOS pauses
-  Ferry, a notification says so. Shares stay on, so their links work again as soon as Ferry is
+  Dynamic Island) counts those seconds down and has a **Stop sharing** button, which opens
+  Ferry and turns all shares off; when iOS pauses Ferry, a notification says so. Shares stay on, so their links work again as soon as Ferry is
   opened. A **download** started in Ferry carries on in the background: iOS shows its progress
   and can stop it, and Ferry resumes it when opened.
 

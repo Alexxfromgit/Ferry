@@ -52,25 +52,4 @@ public enum FerryShared {
   public static func asksToOpenFerry(_ identifier: String) -> Bool {
     identifier == pausedNotificationID || identifier.hasPrefix(readyNotificationPrefix)
   }
-
-  /// Posted (as a Darwin notification) when Stop sharing is tapped outside the app.
-  public static let stopSharingNotification = "com.xenvaultinteractive.ferry.app.stop-sharing"
-  private static let stopSharingKey = "stopSharingRequestedAt"
-
-  private static var defaults: UserDefaults? { UserDefaults(suiteName: appGroup) }
-
-  /// Ask Ferry to turn its shares off: right away if it is running, or when it next opens.
-  public static func requestStopSharing(now: Date = .now) {
-    defaults?.set(now.timeIntervalSince1970, forKey: stopSharingKey)
-    CFNotificationCenterPostNotification(
-      CFNotificationCenterGetDarwinNotifyCenter(),
-      CFNotificationName(stopSharingNotification as CFString), nil, nil, true)
-  }
-
-  /// Whether Stop sharing was asked for since the last call, which clears the request.
-  public static func takeStopSharingRequest() -> Bool {
-    guard let defaults, defaults.object(forKey: stopSharingKey) != nil else { return false }
-    defaults.removeObject(forKey: stopSharingKey)
-    return true
-  }
 }

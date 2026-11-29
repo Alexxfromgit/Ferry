@@ -547,6 +547,18 @@ fn link_from_arg(arg: &str) -> Option<IncomingShare> {
 }
 
 fn accept_links(app: &AppHandle, args: impl IntoIterator<Item = String>) {
+    // The Live Activity's Stop sharing button opens Ferry with a link of its own.
+    #[cfg(target_os = "ios")]
+    let args: Vec<_> = args
+        .into_iter()
+        .filter(|a| {
+            let stop = phone::is_stop_sharing_link(a);
+            if stop {
+                mobile_send::stop_sharing(app);
+            }
+            !stop
+        })
+        .collect();
     let links: Vec<_> = args.into_iter().filter_map(|a| link_from_arg(&a)).collect();
     if links.is_empty() {
         return;

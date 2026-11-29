@@ -58,14 +58,13 @@
       self.root = root
       background = Background { [weak self] phase in self?.backgroundChanged(phase) }
       live = LiveTransfer()
+      live?.retryWhenActive()
       continued = ContinuedDownload { [weak self] in self?.continuedEnded() }
       live?.endLeftovers()
-      observeStopSharing()
       NotificationCenter.default.addObserver(
         forName: UIApplication.willEnterForegroundNotification, object: nil, queue: .main
       ) { [weak self] _ in
         MainActor.assumeIsolated {
-          self?.takeStopSharingRequest()
           self?.takeSharedFiles()
           Self.removeOpenFerryPrompts()
         }
@@ -77,8 +76,6 @@
 
     func watch(_ channel: Unchecked<Channel>) {
       events = channel
-      // Stop sharing tapped on the Live Activity while Ferry wasn't running.
-      takeStopSharingRequest()
       takeSharedFiles()
       Self.removeOpenFerryPrompts()
     }
@@ -279,23 +276,6 @@
       case (nil, _):
         return live?.show(nil)
       }
-    }
-
-    /// Stop sharing, tapped on the Live Activity, arrives as a Darwin notification.
-    private func observeStopSharing() {
-      CFNotificationCenterAddObserver(
-        CFNotificationCenterGetDarwinNotifyCenter(), Unmanaged.passUnretained(self).toOpaque(),
-        { _, observer, _, _, _ in
-          guard let observer else { return }
-          let phone = Unmanaged<Phone>.fromOpaque(observer).takeUnretainedValue()
-          // Delivered on the main run loop, where it was registered.
-          MainActor.assumeIsolated { phone.takeStopSharingRequest() }
-        }, FerryShared.stopSharingNotification as CFString, nil, .deliverImmediately)
-    }
-
-    private func takeStopSharingRequest() {
-      guard events != nil, FerryShared.takeStopSharingRequest() else { return }
-      emit(Event(type: "stopSharing"))
     }
 
     /// iOS is about to suspend Ferry: shares can't be reached until it is opened again. A

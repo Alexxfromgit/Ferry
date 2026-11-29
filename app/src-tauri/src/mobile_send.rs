@@ -310,6 +310,14 @@ fn on_mobile_event(app: &AppHandle, event: MobileEvent) {
     }
 }
 
+/// Stop sharing, from the Live Activity's button, which opens Ferry with
+/// [`crate::phone::is_stop_sharing_link`]'s link.
+#[cfg(target_os = "ios")]
+pub fn stop_sharing(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { turn_off_shares(&app).await });
+}
+
 /// Turn every share off. The links stay valid and work again once a share is turned on.
 async fn turn_off_shares(app: &AppHandle) {
     let node = app.state::<AppState>().node.clone();

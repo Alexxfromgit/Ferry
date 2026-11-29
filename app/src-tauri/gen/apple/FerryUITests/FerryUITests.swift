@@ -208,7 +208,7 @@ final class FerryUITests: XCTestCase {
   }
 
   /// The Live Activity: in the Dynamic Island while a share is on, expanded on a long press,
-  /// and its Stop sharing button turning the shares off without opening Ferry.
+  /// and its Stop sharing button, which opens Ferry and turns the shares off.
   func testLiveActivity() throws {
     tab("Send").tap()
     let on = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Sharing'")).firstMatch
@@ -240,7 +240,9 @@ final class FerryUITests: XCTestCase {
     sleep(2)
     capture("activity-expanded")
 
-    let stop = springboard.buttons["Stop sharing"]
+    // A link (it opens Ferry, which stops sharing), so not necessarily a button.
+    let stop = springboard.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == 'Stop sharing'")).firstMatch
     if !stop.waitForExistence(timeout: 5) {
       // Another activity took the press (iOS's own, for a background download), and Ferry's
       // isn't reachable on its own in the island. Notification Center shows it too.
@@ -254,6 +256,9 @@ final class FerryUITests: XCTestCase {
       capture("activity-notification-center")
     }
     XCTAssert(stop.waitForExistence(timeout: 5), "No Stop sharing button for Ferry's activity")
+    // After a fresh install, iOS asks under the activity whether to allow Ferry's.
+    let allow = springboard.buttons["Allow"]
+    if allow.exists { allow.tap() }
     stop.tap()
     sleep(4)
     capture("activity-stopped")

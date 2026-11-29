@@ -62,7 +62,8 @@ pub enum MobileEvent {
     Shared { uris: Vec<String> },
     /// Something was shared to Ferry, but no files (for example, only text).
     SharedNothing,
-    /// The notification's "Stop sharing" button.
+    /// The notification's "Stop sharing" button (Android; on iOS the Live Activity's opens
+    /// Ferry with a link instead).
     StopSharing,
     /// The phone stopped letting Ferry run in the background: Android's daily limit for the
     /// foreground service, or the end of the background time iOS gives an app.
