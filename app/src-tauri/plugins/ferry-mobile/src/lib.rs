@@ -67,8 +67,9 @@ pub enum MobileEvent {
     /// The phone stopped letting Ferry run in the background: Android's daily limit for the
     /// foreground service, or the end of the background time iOS gives an app.
     Timeout,
-    /// iOS is about to suspend Ferry in the background: shares can't be reached, and transfers
-    /// stop, until Ferry is opened again. Shares stay on, so their links work again then.
+    /// iOS is about to suspend Ferry in the background with shares on: they can't be reached
+    /// until Ferry is opened again. Shares stay on, so their links work again then. (A download
+    /// only waits, and carries on then, so it sends nothing.)
     BackgroundEnded,
     /// Progress of [`FerryMobile::stage`].
     StageProgress { done_bytes: u64, total_bytes: u64 },
@@ -87,6 +88,12 @@ pub struct Staged {
 #[derive(Deserialize)]
 struct Picked {
     uris: Vec<String>,
+}
+
+#[cfg(target_os = "ios")]
+#[derive(Deserialize)]
+struct OpenedFile {
+    bytes: Vec<u8>,
 }
 
 #[derive(Serialize)]
@@ -199,6 +206,14 @@ impl<R: Runtime> FerryMobile<R> {
     /// the phone hasn't enough room.
     pub fn stage(&self, uris: &[String], dest: &str) -> Result<Staged, String> {
         self.call("stage", StageArgs { uris, dest })
+    }
+
+    /// Read a ticket file opened in Ferry from Files or another app, given by its `file://`
+    /// URL. iPhone only: Android hands over `content://` URIs, which Rust reads itself.
+    #[cfg(target_os = "ios")]
+    pub fn read_opened_file(&self, uri: &str) -> Result<Vec<u8>, String> {
+        self.call::<OpenedFile>("readOpenedFile", UriArgs { uri })
+            .map(|f| f.bytes)
     }
 
     /// Offer a text, such as a share link, through the share sheet.

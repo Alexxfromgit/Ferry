@@ -288,6 +288,18 @@ async fn read_share_file(app: AppHandle, path: PathBuf) -> CmdResult<String> {
             let link = ferry_core::read_ticket_from(file).map_err(fail)?;
             return Ok(link.to_url());
         }
+        // A file opened in Ferry from Files or another app arrives as a file:// URL, and may
+        // live outside Ferry's container, where only the URL iOS handed over may read it.
+        #[cfg(target_os = "ios")]
+        if let Some(uri) = path.to_str().filter(|p| p.starts_with("file://")) {
+            use tauri_plugin_ferry_mobile::FerryMobileExt;
+            if !uri_has_ticket_extension(uri) {
+                return Err("That is not a Ferry ticket file (.ferry).".into());
+            }
+            let bytes = app.ferry_mobile().read_opened_file(uri)?;
+            let link = ferry_core::read_ticket_from(bytes.as_slice()).map_err(fail)?;
+            return Ok(link.to_url());
+        }
         read_share_file_checked(&path)
     })
     .await
@@ -495,6 +507,16 @@ fn has_ticket_extension(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case(SHARE_FILE_EXTENSION))
 }
 
+/// Whether a `file://` URL names a ticket file, judged by its decoded path.
+#[cfg(any(target_os = "ios", all(test, unix)))]
+fn uri_has_ticket_extension(uri: &str) -> bool {
+    tauri::Url::parse(uri)
+        .ok()
+        .filter(|url| url.scheme() == "file")
+        .and_then(|url| url.to_file_path().ok())
+        .is_some_and(|path| has_ticket_extension(&path))
+}
+
 /// Recognize incoming links and paths without opening files on the event thread.
 fn link_from_arg(arg: &str) -> Option<IncomingShare> {
     if ferry_core::is_share_url(arg) {
@@ -507,6 +529,15 @@ fn link_from_arg(arg: &str) -> Option<IncomingShare> {
     if arg.trim().starts_with("content://") {
         return Some(IncomingShare::File {
             path: PathBuf::from(arg.trim()),
+        });
+    }
+    // On iPhone, a .ferry file opened from Files or another app arrives as a file:// URL. It
+    // stays a URL: only through it may Ferry read a file outside its own container.
+    #[cfg(target_os = "ios")]
+    if arg.trim().starts_with("file://") {
+        let uri = arg.trim();
+        return uri_has_ticket_extension(uri).then(|| IncomingShare::File {
+            path: PathBuf::from(uri),
         });
     }
     let path = Path::new(arg);
@@ -661,9 +692,6 @@ fn init_logging(dir: &Path) {
     }
 }
 
-/// Where the node keeps its identity, store and partial downloads: the local (not roaming)
-/// app data folder, since partial downloads can be large. Data from versions that used the
-/// roaming folder is moved over once.
 /// Rewrite paths in these saved files that point into an earlier iOS app container, so they
 /// point into the current one (see `phone::rebase_container`).
 #[cfg(target_os = "ios")]
@@ -681,6 +709,9 @@ fn follow_moved_container(files: &[PathBuf]) {
     }
 }
 
+/// Where the node keeps its identity, store and partial downloads: the local (not roaming)
+/// app data folder, since partial downloads can be large. Data from versions that used the
+/// roaming folder is moved over once.
 fn node_dir(app: &tauri::App) -> tauri::Result<PathBuf> {
     let local = app.path().app_local_data_dir()?.join("node");
     let roaming = app.path().app_data_dir()?.join("node");
@@ -1147,6 +1178,23 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // iPhone paths; on Windows a file URL also needs a drive.
+    #[cfg(unix)]
+    #[test]
+    fn recognizes_ticket_file_urls() {
+        assert!(uri_has_ticket_extension(
+            "file:///private/var/mobile/Library/Mobile%20Documents/Holiday.FERRY"
+        ));
+        assert!(!uri_has_ticket_extension(
+            "file:///private/var/mobile/notes.txt"
+        ));
+        assert!(!uri_has_ticket_extension(
+            "file:///private/var/mobile/x.ferry.txt"
+        ));
+        assert!(!uri_has_ticket_extension("https://example.com/x.ferry"));
+        assert!(!uri_has_ticket_extension("not a url.ferry"));
+    }
 
     #[test]
     fn recognizes_links_and_share_files() {

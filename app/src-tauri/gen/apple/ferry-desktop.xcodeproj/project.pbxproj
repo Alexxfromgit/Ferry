@@ -112,6 +112,7 @@
 		BE014A1CB4F5B00E4BB83AF8 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		EE08ED0A1CDF447F5423B0EF /* ferry-desktop_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "ferry-desktop_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		EEDF13D2134262E8EC79DFC6 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 		F75ED2AD894E12355E9D9EC6 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		FE35E21B34FE0FCC9F7CD929 /* ShareViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -163,7 +164,7 @@
 				3548C0873CC1EA3DC19FA5AA /* assets */,
 				444C0FF6A8EBFD060D639796 /* Assets.xcassets */,
 				1E28A9FEF7B81251E8EFF50C /* LaunchScreen.storyboard */,
-				5B86C1507B30D6F3A3320445 /* Externals */,
+				163A7118B7A72AC14C8E7BB5 /* apple */,
 				C42EEB2913D007A69F86F0D9 /* ferry-desktop_iOS */,
 				AAFFA1A2D63BE72D3695C00F /* FerryLiveActivity */,
 				5DD3D7B0CED39D71A602233D /* FerryShare */,
@@ -174,6 +175,15 @@
 				342B14F97F9E3886425CBAF2 /* Frameworks */,
 				CFB56D2739E35C98285D68E0 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		163A7118B7A72AC14C8E7BB5 /* apple */ = {
+			isa = PBXGroup;
+			children = (
+				F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */,
+			);
+			name = apple;
+			path = .;
 			sourceTree = "<group>";
 		};
 		342B14F97F9E3886425CBAF2 /* Frameworks */ = {
@@ -194,13 +204,6 @@
 				B482EEF16B818ADB9B21B669 /* WidgetKit.framework */,
 			);
 			name = Frameworks;
-			sourceTree = "<group>";
-		};
-		5B86C1507B30D6F3A3320445 /* Externals */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = Externals;
 			sourceTree = "<group>";
 		};
 		5C558D74FEA6228898FDEBB7 /* FerryUITests */ = {
@@ -298,20 +301,6 @@
 				ADBC37D5ECCD85D48859F21D /* FerryUITests.xctest */,
 			);
 			name = Products;
-			sourceTree = "<group>";
-		};
-		"TEMP_5073146A-64BA-4269-A6CB-532BA844DF4E" /* arm64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = arm64;
-			sourceTree = "<group>";
-		};
-		"TEMP_D3EBE3FC-978E-49AC-8939-3153D494157F" /* x86_64 */ = {
-			isa = PBXGroup;
-			children = (
-			);
-			path = x86_64;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -564,16 +553,16 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xenvaultinteractive.ferry.app;
-				PRODUCT_NAME = "Ferry";
+				PRODUCT_NAME = Ferry;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
 				VALID_ARCHS = arm64;
-				DEVELOPMENT_TEAM = "LHVCC36XR3";
 			};
 			name = debug;
 		};
 		370228793B3E140A2AF7B5A5 /* release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -607,7 +596,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 0.3.0;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = LHVCC36XR3;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -621,7 +609,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -652,6 +639,7 @@
 		};
 		4BFD23F4F7EFB59650F71AEB /* debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
@@ -685,7 +673,6 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 0.3.0;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = LHVCC36XR3;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -705,7 +692,6 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.3.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -777,11 +763,10 @@
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = "$(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = "$(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)";
 				PRODUCT_BUNDLE_IDENTIFIER = com.xenvaultinteractive.ferry.app;
-				PRODUCT_NAME = "Ferry";
+				PRODUCT_NAME = Ferry;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = 1;
 				VALID_ARCHS = arm64;
-				DEVELOPMENT_TEAM = "LHVCC36XR3";
 			};
 			name = release;
 		};

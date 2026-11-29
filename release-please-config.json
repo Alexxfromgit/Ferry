@@ -31,7 +31,7 @@
         { "type": "json", "path": "app/package-lock.json", "jsonpath": "$.packages[''].version" },
         { "type": "json", "path": "app/src-tauri/tauri.conf.json", "jsonpath": "$.version" },
         { "type": "generic", "path": "README.md" },
-        { "type": "generic", "path": "app/src-tauri/gen/apple/project.yml" }
+        { "type": "generic", "path": "app/src-tauri/gen/apple/Version.xcconfig" }
       ]
     }
   }

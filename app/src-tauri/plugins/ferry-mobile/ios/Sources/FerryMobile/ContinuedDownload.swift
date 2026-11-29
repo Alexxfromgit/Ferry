@@ -16,11 +16,16 @@
     /// Asked for this download already (iOS said yes or no); not again until it ends.
     private var submitted = false
     private var latest: TransferStatus?
+    /// Called when iOS stops carrying the download on, for whatever reason. It returns what it
+    /// started (a notification, a Live Activity update), which finishes before iOS is told the
+    /// task is done: then Ferry may be suspended at once.
+    private let onEnd: @MainActor () -> Task<Void, Never>?
 
     /// Whether iOS is running the download in the background now.
     var isRunning: Bool { task != nil }
 
-    init() {
+    init(onEnd: @escaping @MainActor () -> Task<Void, Never>?) {
+      self.onEnd = onEnd
       let registered = BGTaskScheduler.shared.register(
         forTaskWithIdentifier: Self.identifier, using: .main
       ) { [weak self] task in
@@ -84,7 +89,11 @@
       guard let task else { return }
       self.task = nil
       if success { task.progress.completedUnitCount = task.progress.totalUnitCount }
-      task.setTaskCompleted(success: success)
+      let pending = onEnd()
+      Task {
+        await pending?.value
+        task.setTaskCompleted(success: success)
+      }
     }
   }
 #endif

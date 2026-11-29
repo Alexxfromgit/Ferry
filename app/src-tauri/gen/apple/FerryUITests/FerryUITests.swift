@@ -6,7 +6,8 @@ import XCTest
 ///
 /// `scripts/ios-ui-tests.sh` runs them from a clean install, with the CLI sharing test files.
 /// Settings come from the environment, passed to `xcodebuild` with a `TEST_RUNNER_` prefix:
-/// - `FERRY_LINK`: a share link to receive (testReceive).
+/// - `FERRY_LINK`: a share link to receive (testReceive, testOpenLink).
+/// - `FERRY_TICKET`: set when `Trip.ferry` is in Ferry's folder (testOpenShareFile).
 /// - `FERRY_BIG_LINK`: a share big enough to watch in the background (testBackgroundDownload).
 /// - `FERRY_SHOTS`: a folder for screenshots (optional; they are always attached to the result).
 /// - `FERRY_SEND_WAIT`: seconds to keep a share on for the other side to download (testSend).
@@ -67,6 +68,63 @@ final class FerryUITests: XCTestCase {
     capture("receive-opened")
   }
 
+  /// A ferry:// link opened elsewhere (here, by the system) opens Ferry at its preview.
+  func testOpenLink() throws {
+    let link = try XCTUnwrap(env("FERRY_LINK"), "Set TEST_RUNNER_FERRY_LINK to a share link")
+    let fragment = try XCTUnwrap(link.firstIndex(of: "#"), "Not a full link: \(link)")
+    let url = try XCTUnwrap(URL(string: "ferry://s" + link[fragment...]))
+    XCUIDevice.shared.system.open(url)
+    // iOS asks before an app opens another one.
+    let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+    if open.waitForExistence(timeout: 5) { open.tap() }
+    XCTAssert(app.wait(for: .runningForeground, timeout: 20), "The link didn't open Ferry")
+    XCTAssert(app.buttons["Download"].waitForExistence(timeout: 60), "No preview for the link")
+    capture("open-link")
+  }
+
+  /// A .ferry file tapped in the Files app opens Ferry at its preview: Files hands Ferry a
+  /// file:// URL, which Ferry reads through iOS (as it must for a file outside its container).
+  /// scripts/ios-ui-tests.sh puts `Trip.ferry` where Ferry saves files, on the simulator only;
+  /// on an iPhone, save one there first and set `TEST_RUNNER_FERRY_TICKET=Trip.ferry`. (Files
+  /// won't move it out of Ferry's folder under XCUITest, so a file elsewhere is checked by
+  /// hand.)
+  func testOpenShareFile() throws {
+    guard env("FERRY_TICKET")?.isEmpty == false else {
+      throw XCTSkip("No ticket file in Ferry's folder (TEST_RUNNER_FERRY_TICKET)")
+    }
+    let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+    files.launch()
+    showOnMyiPhone(in: files)
+    // Ferry's own place, then the Ferry folder in it, where received files go.
+    for name in ["Ferry, Container", "Ferry, Folder"] {
+      let folder = files.cells[name]
+      XCTAssert(folder.waitForExistence(timeout: 10), "No \(name) in Files")
+      folder.tap()
+    }
+    let ticket = files.cells.containing(NSPredicate(format: "label BEGINSWITH 'Trip'")).firstMatch
+    XCTAssert(ticket.waitForExistence(timeout: 10), "Trip.ferry isn't in Ferry's folder")
+    capture("files-ferry-folder")
+    ticket.tap()
+    let opened = app.wait(for: .runningForeground, timeout: 20)
+    capture("files-tapped")
+    XCTAssert(opened, "Files didn't open Ferry")
+    XCTAssert(app.buttons["Download"].waitForExistence(timeout: 60), "No preview for the file")
+    capture("open-file")
+  }
+
+  /// Browse › On My iPhone in the Files app.
+  private func showOnMyiPhone(in files: XCUIApplication) {
+    let browse = files.tabBars.buttons["Browse"]
+    if browse.waitForExistence(timeout: 10) {
+      browse.tap()
+      // A second tap goes back to Browse's top level.
+      browse.tap()
+    }
+    let place = files.cells.containing(.staticText, identifier: "On My iPhone").firstMatch
+    XCTAssert(place.waitForExistence(timeout: 10), "No On My iPhone in Files")
+    place.tap()
+  }
+
   /// Pick photos, share them, and keep sharing while the other side downloads.
   func testSend() throws {
     tab("Send").tap()
@@ -101,10 +159,12 @@ final class FerryUITests: XCTestCase {
     // The photo picker runs out of process; its grid shows up as images.
     let grid = app.scrollViews.images
     XCTAssert(grid.firstMatch.waitForExistence(timeout: 20), "The photo picker didn't open")
-    let count = min(grid.count, 2)
     sleep(1)  // the picker slides in
-    for i in 0..<count {
-      grid.element(boundBy: i).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    // Photos only: the "Private Access to Photos" note above them has an image too.
+    let picks = grid.allElementsBoundByIndex.filter { $0.frame.width > 100 }.prefix(2)
+    XCTAssert(!picks.isEmpty, "No photos in the picker")
+    for photo in picks {
+      photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
     capture("send-picked")
     let add = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch

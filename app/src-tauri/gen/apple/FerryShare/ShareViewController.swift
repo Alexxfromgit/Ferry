@@ -36,7 +36,8 @@ final class ShareViewController: UIViewController {
 final class ShareModel {
   enum Phase: Equatable {
     case copying(done: Int, total: Int)
-    case ready(count: Int)
+    /// `notified`: the notification that opens Ferry was posted (Ferry may post them).
+    case ready(count: Int, notified: Bool)
     case failed(String)
   }
 
@@ -60,8 +61,8 @@ final class ShareModel {
         names.append(try await Self.copy(provider, to: batch, in: inbox).lastPathComponent)
       }
       try inbox.complete(batch)
-      remind(names)
-      phase = .ready(count: names.count)
+      let notified = await remind(names)
+      phase = .ready(count: names.count, notified: notified)
     } catch {
       phase = .failed("Couldn't add the files to Ferry: \(error.localizedDescription)")
     }
@@ -99,16 +100,26 @@ final class ShareModel {
     }
   }
 
-  /// A notification that opens Ferry, which turns the files into a share.
-  private func remind(_ names: [String]) {
+  /// A notification that opens Ferry, which turns the files into a share. Ferry asks for
+  /// permission when its first transfer starts; until then (or when turned off) none is posted.
+  private func remind(_ names: [String]) async -> Bool {
+    let center = UNUserNotificationCenter.current()
+    let allowed = await withCheckedContinuation { done in
+      center.getNotificationSettings { settings in
+        done.resume(returning: [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus))
+      }
+    }
+    guard allowed else { return false }
     let content = UNMutableNotificationContent()
     content.title = "Ready to share in Ferry"
     content.body =
       names.count == 1
       ? "“\(names[0])” is ready. Tap to get its link."
       : "\(names.count) items are ready. Tap to get their link."
-    UNUserNotificationCenter.current().add(
-      UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+    let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+    return await withCheckedContinuation { done in
+      center.add(request) { error in done.resume(returning: error == nil) }
+    }
   }
 }
 
@@ -157,7 +168,7 @@ struct ShareView: View {
   private var title: String {
     switch model.phase {
     case .copying: "Adding to Ferry…"
-    case .ready(let count): count == 1 ? "Ready in Ferry" : "\(count) items ready in Ferry"
+    case .ready(let count, _): count == 1 ? "Ready in Ferry" : "\(count) items ready in Ferry"
     case .failed: "Couldn't add to Ferry"
     }
   }
@@ -165,7 +176,8 @@ struct ShareView: View {
   private var detail: String {
     switch model.phase {
     case .copying: "Ferry keeps a copy, so you can share it straight from this phone."
-    case .ready: "Open Ferry to get the link. The notification takes you there."
+    case .ready(_, notified: true): "Open Ferry to get the link. The notification takes you there."
+    case .ready: "Open Ferry to get the link."
     case .failed(let message): message
     }
   }

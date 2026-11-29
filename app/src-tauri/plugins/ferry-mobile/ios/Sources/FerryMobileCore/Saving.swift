@@ -26,15 +26,23 @@ public enum Saving {
     for part in parts { dir.append(path: part, directoryHint: .isDirectory) }
     try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
 
-    let name = FileNames.available(file.lastPathComponent) { candidate in
-      fileManager.fileExists(atPath: dir.appending(path: candidate).path(percentEncoded: false))
+    // Saves run side by side, so a name that was free can be taken by the time the copy
+    // starts. The copy never overwrites; when it finds the name taken, it takes the next one.
+    var lost = Set<String>()
+    while true {
+      let name = FileNames.available(file.lastPathComponent) { candidate in
+        lost.contains(candidate)
+          || fileManager.fileExists(atPath: dir.appending(path: candidate).path(percentEncoded: false))
+      }
+      let target = dir.appending(path: name, directoryHint: .notDirectory)
+      do {
+        try fileManager.copyItem(at: file, to: target)
+        return SavedFile(uri: target.absoluteString, name: name)
+      } catch CocoaError.fileWriteFileExists where lost.count < 100 {
+        lost.insert(name)
+      } catch {
+        throw FerryError("Couldn't save \(file.lastPathComponent): \(error.localizedDescription)")
+      }
     }
-    let target = dir.appending(path: name, directoryHint: .notDirectory)
-    do {
-      try fileManager.copyItem(at: file, to: target)
-    } catch {
-      throw FerryError("Couldn't save \(file.lastPathComponent): \(error.localizedDescription)")
-    }
-    return SavedFile(uri: target.absoluteString, name: name)
   }
 }

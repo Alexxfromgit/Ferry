@@ -77,6 +77,21 @@ final class Scratch {
     #expect(FileManager.default.fileExists(atPath: file.path(percentEncoded: false)))
   }
 
+  @Test func takesTheNextNameWhenAnotherSaveGetsThereFirst() throws {
+    let scratch = try Scratch()
+    let documents = try scratch.dir("Documents")
+    let file = try scratch.file("incoming/a.jpg", "jpeg")
+
+    let racing = RacingFileManager()
+    let saved = try Saving.save(
+      file: file, relativeDir: "Ferry/", documents: documents, fileManager: racing)
+
+    #expect(saved.name == "a (1).jpg")
+    let folder = documents.appending(path: "Ferry")
+    #expect(try String(contentsOf: folder.appending(path: "a.jpg"), encoding: .utf8) == "other")
+    #expect(try String(contentsOf: folder.appending(path: "a (1).jpg"), encoding: .utf8) == "jpeg")
+  }
+
   @Test(arguments: ["", "/", "Ferry/../..", "Ferry/./x"])
   func refusesFoldersOutsideDocuments(relativeDir: String) throws {
     let scratch = try Scratch()
@@ -206,5 +221,18 @@ final class Scratch {
     #expect(URL(filePath: "/data/Documents/Ferry/a.jpg").isInside(plain))
     #expect(!URL(filePath: "/data/DocumentsX/a.jpg").isInside(folder))
     #expect(!URL(filePath: "/data/Documents").isInside(folder))
+  }
+}
+
+/// Another save takes the name between the check and the first copy.
+private final class RacingFileManager: FileManager, @unchecked Sendable {
+  private var raced = false
+
+  override func copyItem(at srcURL: URL, to dstURL: URL) throws {
+    if !raced {
+      raced = true
+      try Data("other".utf8).write(to: dstURL)
+    }
+    try super.copyItem(at: srcURL, to: dstURL)
   }
 }

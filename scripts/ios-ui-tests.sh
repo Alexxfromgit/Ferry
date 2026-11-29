@@ -53,7 +53,8 @@ for i in 1 2 3; do head -c 2000000 /dev/urandom > "$work/files/Holiday photos/IM
 head -c 30000000 /dev/urandom \
     > "$work/files/Holiday photos/A very long video name recorded on the beach at sunset with friends.mov"
 head -c 1000000000 /dev/urandom > "$work/files/big/Holiday video 4K.mov"
-share small "$work/files/Holiday photos"
+# The same share as a ticket file, for testOpenShareFile.
+share small --save-file "$work/Trip.ferry" "$work/files/Holiday photos"
 link=$shared_link
 share big "$work/files/big/Holiday video 4K.mov"
 big_link=$shared_link
@@ -90,11 +91,26 @@ with open(sys.argv[1], "wb") as f:
     xcrun simctl addmedia "$sim" "$work/Ferry test photo.jpg"
 fi
 
+# The ticket file goes where Ferry saves files (Documents/Ferry), for testOpenShareFile. Only
+# on the simulator: on an iPhone, `devicectl device copy` makes that folder one Ferry can't
+# write to, which breaks saving downloads until Ferry is reinstalled.
+ticket=""
+if [[ -z "${FERRY_UI_DEVICE:-}" ]]; then
+    app_id=com.xenvaultinteractive.ferry.app
+    # Installed now (the tests' own install is an update, which keeps the file).
+    xcrun simctl install "$sim" app/src-tauri/gen/apple/build/arm64-sim/Ferry.app
+    documents="$(xcrun simctl get_app_container "$sim" "$app_id" data)/Documents"
+    mkdir -p "$documents/Ferry"
+    cp "$work/Trip.ferry" "$documents/Ferry/"
+    ticket=Trip.ferry
+fi
+
 echo "Running the UI tests (screenshots in ${out}/shots)…"
 cd app/src-tauri/gen/apple
 TEST_RUNNER_FERRY_LINK="$link" \
 TEST_RUNNER_FERRY_BIG_LINK="$big_link" \
 TEST_RUNNER_FERRY_SHOTS="$out/shots" \
+TEST_RUNNER_FERRY_TICKET="$ticket" \
 TEST_RUNNER_FERRY_BACKGROUND_SECONDS=20 \
     xcodebuild test -project ferry-desktop.xcodeproj -scheme ferry-desktop_iOS -configuration debug \
     -destination "$destination" ${signing[@]+"${signing[@]}"} -resultBundlePath "$out/result-$(date +%s).xcresult" \

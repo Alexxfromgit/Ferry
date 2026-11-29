@@ -1,0 +1,6 @@
+// The version the extensions report, which has to match the app's. Release Please keeps it in
+// step with tauri.conf.json; Tauri's build sets CURRENT_PROJECT_VERSION to the build number.
+// x-release-please-start-version
+MARKETING_VERSION = 0.3.0
+CURRENT_PROJECT_VERSION = 0.3.0
+// x-release-please-end

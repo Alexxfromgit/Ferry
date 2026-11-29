@@ -44,6 +44,11 @@
       respond(invoke) { phone in try await phone.stage(args.uris, into: args.dest) }
     }
 
+    @objc func readOpenedFile(_ invoke: Invoke) throws {
+      let args = try invoke.parseArgs(UriArgs.self)
+      respond(invoke) { phone in OpenedFile(bytes: try await phone.readOpened(args.uri)) }
+    }
+
     @objc func shareText(_ invoke: Invoke) throws {
       let args = try invoke.parseArgs(TextArgs.self)
       respond(invoke) { phone in
@@ -115,6 +120,10 @@
 
   struct Picked: Encodable, Sendable {
     let uris: [String]
+  }
+
+  struct OpenedFile: Encodable, Sendable {
+    let bytes: [UInt8]
   }
 
   struct WatchArgs: Decodable {

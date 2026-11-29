@@ -47,6 +47,10 @@
         "name": "Ferry share",
         "description": "Ferry share file",
         "role": "Viewer",
+        "rank": "Owner",
+        "contentTypes": [
+          "com.xenvaultinteractive.ferry.share"
+        ],
         "mimeType": "application/x-ferry",
         "androidIntentActionFilters": [
           "view"

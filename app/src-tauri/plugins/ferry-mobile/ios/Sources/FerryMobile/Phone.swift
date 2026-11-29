@@ -58,7 +58,7 @@
       self.root = root
       background = Background { [weak self] phase in self?.backgroundChanged(phase) }
       live = LiveTransfer()
-      continued = ContinuedDownload()
+      continued = ContinuedDownload { [weak self] in self?.continuedEnded() }
       live?.endLeftovers()
       observeStopSharing()
       NotificationCenter.default.addObserver(
@@ -179,6 +179,34 @@
       return url
     }
 
+    /// A ticket file opened in Ferry from Files or another app. When it lives outside Ferry's
+    /// container, iOS lends it only through the URL it handed over, so it's read here.
+    func readOpened(_ uri: String) async throws -> [UInt8] {
+      guard let url = URL(string: uri), url.isFileURL, url.pathExtension.lowercased() == "ferry"
+      else {
+        throw FerryError("That is not a Ferry ticket file (.ferry).")
+      }
+      return try await Task.detached(priority: .userInitiated) {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        // Coordinated, so a file in iCloud Drive is downloaded first.
+        var failure: NSError?
+        var read: Result<Data, any Error> = .failure(FerryError("Couldn't read the file."))
+        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &failure) { url in
+          read = Result {
+            let handle = try FileHandle(forReadingFrom: url)
+            defer { try? handle.close() }
+            // Ticket files are small; Rust checks the format and the size.
+            return try handle.read(upToCount: Self.openedFileLimit) ?? Data()
+          }
+        }
+        if let failure { throw failure }
+        return [UInt8](try read.get())
+      }.value
+    }
+
+    private nonisolated static let openedFileLimit = 1 << 20
+
     // ------------------------------------------------------------- transfers
 
     /// Keep Ferry running for the time iOS allows after it leaves the screen, while something
@@ -190,36 +218,54 @@
       showActivity()
     }
 
-    private func backgroundChanged(_ phase: BackgroundPhase) {
+    /// Returns the notification and the Live Activity update it started, which have to go out
+    /// before iOS suspends Ferry.
+    private func backgroundChanged(_ phase: BackgroundPhase) -> Task<Void, Never> {
       // While iOS carries a download on, Ferry isn't paused when the usual time runs out.
-      if phase == .paused, continued?.isRunning != true { backgroundEnded() }
-      showActivity()
+      let notified = phase == .paused && continued?.isRunning != true ? backgroundEnded() : nil
+      let shown = showActivity()
+      return Task {
+        await notified?.value
+        await shown?.value
+      }
+    }
+
+    /// iOS stopped carrying the download on: it finished, the person cancelled it, or iOS
+    /// ended it. If the usual background time is over by now, Ferry is about to be suspended.
+    private func continuedEnded() -> Task<Void, Never> {
+      let notified = background?.phase == .paused ? backgroundEnded() : nil
+      let shown = showActivity()
+      return Task {
+        await notified?.value
+        await shown?.value
+      }
     }
 
     /// The Live Activity for what Ferry is doing now, counting down while iOS lets it run in
-    /// the background.
-    private func showActivity() {
-      guard let background else { return }
+    /// the background. Returns the update.
+    @discardableResult
+    private func showActivity() -> Task<Void, Never>? {
+      guard let background else { return nil }
       // No countdown while iOS carries a download on: Ferry keeps running until it's done.
       let phase = continued?.isRunning == true ? .active : background.phase
       switch (background.status, phase) {
       case (let status?, .paused) where status.sharing:
-        live?.show(
+        return live?.show(
           .init(
             title: "Sharing paused", text: "Open Ferry so others can keep downloading.",
             progress: nil, sharing: true, paused: true))
       case (let status?, .running(let until)):
-        live?.show(
+        return live?.show(
           .init(
             title: status.title, text: status.text, progress: status.progress,
             sharing: status.sharing, pausesAt: until))
       case (let status?, _):
-        live?.show(
+        return live?.show(
           .init(
             title: status.title, text: status.text, progress: status.progress,
             sharing: status.sharing))
       case (nil, _):
-        live?.show(nil)
+        return live?.show(nil)
       }
     }
 
@@ -240,15 +286,22 @@
       emit(Event(type: "stopSharing"))
     }
 
-    /// iOS is about to suspend Ferry: shares can't be reached until it is opened again.
-    private func backgroundEnded() {
+    /// iOS is about to suspend Ferry: shares can't be reached until it is opened again. A
+    /// download only waits, and carries on when Ferry is opened, so it needs no word. Returns
+    /// the notification being posted.
+    private func backgroundEnded() -> Task<Void, Never>? {
+      guard background?.status?.sharing == true else { return nil }
       emit(Event(type: "backgroundEnded"))
-      guard background?.status?.sharing == true else { return }
       let content = UNMutableNotificationContent()
       content.title = "Sharing paused"
       content.body = "iOS paused Ferry in the background. Open Ferry so others can keep downloading."
-      UNUserNotificationCenter.current().add(
-        UNNotificationRequest(identifier: "ferry-background-ended", content: content, trigger: nil))
+      let request = UNNotificationRequest(
+        identifier: "ferry-background-ended", content: content, trigger: nil)
+      return Task {
+        await withCheckedContinuation { done in
+          UNUserNotificationCenter.current().add(request) { _ in done.resume() }
+        }
+      }
     }
 
     private func askForNotifications() {

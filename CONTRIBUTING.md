@@ -124,6 +124,11 @@ What lives where:
   `gen/apple/ferry-desktop_iOS/Info.plist` on every `tauri ios build`. XcodeGen rewrites that
   file without them, so after changing `project.yml` run `xcodegen generate` first and the
   Tauri build after it.
+- **The Xcode project** and its `Info.plist` files are committed as `xcodegen generate` writes
+  them, which CI checks for the project. Tauri's builds edit them (the signing team, the
+  version and build number, the merged keys), so run `xcodegen generate` again before
+  committing `gen/apple`. The version the extensions report is in `gen/apple/Version.xcconfig`, which
+  Release Please keeps in step with the app's.
 
 Tests:
 

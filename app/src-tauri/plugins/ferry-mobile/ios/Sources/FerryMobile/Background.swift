@@ -19,10 +19,17 @@
     private(set) var status: TransferStatus?
     private(set) var phase: BackgroundPhase = .active
     private var task: UIBackgroundTaskIdentifier = .invalid
-    private let onChange: @MainActor (BackgroundPhase) -> Void
+    /// Shows the pause a little before iOS suspends Ferry, while there's still time to.
+    private var pauseSoon: Task<Void, Never>?
+    /// Reports a change of phase, returning what it started (a Live Activity update, a
+    /// notification), which has to finish before Ferry is suspended.
+    private let onChange: @MainActor (BackgroundPhase) -> Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
 
-    init(onChange: @escaping @MainActor (BackgroundPhase) -> Void) {
+    /// How long before the end of the background time the pause is shown.
+    private static let pauseLead: TimeInterval = 5
+
+    init(onChange: @escaping @MainActor (BackgroundPhase) -> Task<Void, Never>?) {
       self.onChange = onChange
       let center = NotificationCenter.default
       observers = [
@@ -53,23 +60,46 @@
     private func enteredBackground() {
       guard status != nil, task == .invalid else { return }
       task = UIApplication.shared.beginBackgroundTask(withName: "Ferry transfers") { [weak self] in
-        MainActor.assumeIsolated {
-          self?.set(.paused)
-          self?.end()
-        }
+        MainActor.assumeIsolated { self?.expired() }
       }
       // A few minutes at most; anything longer means iOS isn't counting (as in the simulator).
       let remaining = UIApplication.shared.backgroundTimeRemaining
-      set(.running(until: remaining < 600 ? Date.now.addingTimeInterval(remaining) : nil))
+      guard remaining < 600 else {
+        set(.running(until: nil))
+        return
+      }
+      // The countdown ends when the pause is shown.
+      let left = max(0, remaining - Self.pauseLead)
+      set(.running(until: Date.now.addingTimeInterval(left)))
+      pauseSoon = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(left))
+        guard !Task.isCancelled else { return }
+        self?.set(.paused)
+      }
     }
 
-    private func set(_ phase: BackgroundPhase) {
-      guard phase != self.phase else { return }
+    /// iOS is ending the background time, possibly early: show the pause if that hasn't
+    /// happened yet, and let go once it has reached the Lock Screen.
+    private func expired() {
+      let showing = set(.paused)
+      let task = self.task
+      Task { [weak self] in
+        await showing?.value
+        // Unless Ferry came back on screen meanwhile, which ended the task already.
+        if self?.task == task { self?.end() }
+      }
+    }
+
+    @discardableResult
+    private func set(_ phase: BackgroundPhase) -> Task<Void, Never>? {
+      guard phase != self.phase else { return nil }
       self.phase = phase
-      onChange(phase)
+      return onChange(phase)
     }
 
     private func end() {
+      pauseSoon?.cancel()
+      pauseSoon = nil
       guard task != .invalid else { return }
       UIApplication.shared.endBackgroundTask(task)
       task = .invalid
