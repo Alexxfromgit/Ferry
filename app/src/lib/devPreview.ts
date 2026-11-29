@@ -117,7 +117,7 @@ const settings = {
   downloadDir: "C:\\Users\\alex\\Downloads",
   relay: { mode: "default" },
   closeToTray: true,
-  showArtwork: true,
+  showArtwork: false,
   windowStyle: params.has("panel") ? "panel" : "window",
   panelSize: "compact",
   shortLinks: true,

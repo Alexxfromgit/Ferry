@@ -71,7 +71,7 @@ beforeEach(() => {
     node_status: () => ({ nodeId: "n", directAddresses: [] }),
     take_pending_links: () => [],
     app_info: () => ({ platform: "linux", mobile: false, distribution: "desktop" }),
-    get_settings: () => ({ downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: true, shortLinks: true, hideIp: false }),
+    get_settings: () => ({ downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: false, shortLinks: true, hideIp: false }),
   };
   invoke.mockReset();
   invoke.mockImplementation(async (cmd: string, args: unknown) => {
@@ -382,9 +382,9 @@ describe("drag and drop", () => {
 
 describe("artwork", () => {
   it("follows the saved setting", async () => {
-    backend.get_settings = () => ({ downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: false, shortLinks: true, hideIp: false });
+    backend.get_settings = () => ({ downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: true, shortLinks: true, hideIp: false });
     const { app } = await freshStore();
-    expect(app.showArtwork).toBe(false);
+    expect(app.showArtwork).toBe(true);
   });
 
   it("stays unknown until settings load, and init waits for them", async () => {
@@ -392,7 +392,8 @@ describe("artwork", () => {
     const loaded = new Promise<void>((done) => (release = done));
     backend.get_settings = async () => {
       await loaded;
-      return { downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: false };
+      // On, unlike the fallback, so the end shows the saved setting arrived.
+      return { downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: true };
     };
     vi.resetModules();
     const { app, init } = await import("./store.svelte");
@@ -403,10 +404,10 @@ describe("artwork", () => {
     expect(finished).toBe(false);
     release();
     await started;
-    expect(app.showArtwork).toBe(false);
+    expect(app.showArtwork).toBe(true);
   });
 
-  it("falls back to showing artwork when settings can't be read, even if startup fails", async () => {
+  it("falls back to hiding artwork when settings can't be read, even if startup fails", async () => {
     backend.get_settings = () => {
       throw new Error("unreadable");
     };
@@ -416,18 +417,18 @@ describe("artwork", () => {
     vi.resetModules();
     const { app, init } = await import("./store.svelte");
     await expect(init()).rejects.toThrow("node down");
-    expect(app.showArtwork).toBe(true);
+    expect(app.showArtwork).toBe(false);
   });
 
-  it("keeps artwork off when app info can't be read", async () => {
-    backend.get_settings = () => ({ downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: false });
+  it("keeps artwork on when app info can't be read", async () => {
+    backend.get_settings = () => ({ downloadDir: "/d", relay: { mode: "default" }, closeToTray: true, showArtwork: true });
     backend.app_info = () => {
       throw new Error("no info");
     };
     vi.resetModules();
     const { app, init } = await import("./store.svelte");
     await expect(init()).rejects.toThrow("no info");
-    expect(app.showArtwork).toBe(false);
+    expect(app.showArtwork).toBe(true);
     expect(app.panel).toBe(false);
   });
 });

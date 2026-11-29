@@ -32,6 +32,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest, macos-15, macos-15-intel]
+        # Linux and the ARM64 runners also build the installers, so a change that breaks one of
+        # those bundles (ARM64, or the .rpm) fails here rather than in the release.
+        include:
+          - { os: ubuntu-22.04, bundle: true }
+          - { os: ubuntu-22.04-arm, bundle: true }
+          - { os: windows-11-arm, bundle: true }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     steps:
@@ -57,11 +63,11 @@ jobs:
             librsvg2-dev libdbus-1-dev pkg-config patchelf libxdo-dev libfuse2 file xdg-utils
       - name: Build frontend and run checks
         if: runner.os != 'Windows'
-        run: ./build.sh --check
+        run: ./build.sh --check ${{ matrix.bundle && '--bundle' || '' }}
       - name: Build frontend and run checks
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./build.ps1 -Check
+        run: ./build.ps1 -Check ${{ matrix.bundle && '-Bundle' || '' }}
 
   android:
     name: Android (debug builds)

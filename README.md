@@ -16,15 +16,34 @@ Windows, macOS, Linux and Android.
 
 <!-- x-release-please-start-version -->
 
-Latest version: **0.2.0** · [Release notes](https://github.com/Alexxfromgit/Ferry/releases/tag/v0.2.0) · [All releases](https://github.com/Alexxfromgit/Ferry/releases)
+Latest version: **0.3.0** · [Release notes][notes] · [All releases](https://github.com/Alexxfromgit/Ferry/releases)
 
 | Platform | Download | Also available |
 | --- | --- | --- |
-| Windows x64 | [Installer (.exe)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-windows-x64.exe) | [.msi](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-windows-x64.msi) |
-| macOS, Apple silicon | [Disk image (.dmg)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-arm64.dmg) | [.pkg](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-arm64.pkg) |
-| macOS, Intel | [Disk image (.dmg)](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-x64.dmg) | [.pkg](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-macos-x64.pkg) |
-| Linux x64 | [AppImage](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-linux-x64.AppImage) | [.deb](https://github.com/Alexxfromgit/Ferry/releases/download/v0.2.0/Ferry-0.2.0-linux-x64.deb) |
+| Windows x64 | [Installer (.exe)][windows-x64-exe] | [.msi][windows-x64-msi] |
+| Windows ARM64 | [Installer (.exe)][windows-arm64-exe] | [.msi][windows-arm64-msi] |
+| macOS, Apple silicon | [Disk image (.dmg)][macos-arm64-dmg] | [.pkg][macos-arm64-pkg] |
+| macOS, Intel | [Disk image (.dmg)][macos-x64-dmg] | [.pkg][macos-x64-pkg] |
+| Linux x64 | [AppImage][linux-x64-appimage] | [.deb][linux-x64-deb] · [.rpm][linux-x64-rpm] |
+| Linux ARM64 | [AppImage][linux-arm64-appimage] | [.deb][linux-arm64-deb] · [.rpm][linux-arm64-rpm] |
 | Android 10+ | [APK from ferry.xenvaultinteractive.com](https://ferry.xenvaultinteractive.com/android) | |
+
+<!-- Release Please replaces only the first version on each line, so every line here has one. -->
+[notes]: https://github.com/Alexxfromgit/Ferry/releases/tag/v0.3.0
+[windows-x64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-x64.exe
+[windows-x64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-x64.msi
+[windows-arm64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-arm64.exe
+[windows-arm64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-arm64.msi
+[macos-arm64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-arm64.dmg
+[macos-arm64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-arm64.pkg
+[macos-x64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-x64.dmg
+[macos-x64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-x64.pkg
+[linux-x64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.AppImage
+[linux-x64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.deb
+[linux-x64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.rpm
+[linux-arm64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.AppImage
+[linux-arm64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.deb
+[linux-arm64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.rpm
 
 <!-- x-release-please-end -->
 
@@ -45,10 +64,25 @@ Every release lists its checksums in `SHA256SUMS.txt` and carries GitHub build a
 - **Hide my IP address.** Devices on other networks reach you only through the relay, so they
   never learn your IP address; devices on your own network still connect directly.
   [How it works](docs/NETWORKING.md#hide-my-ip-address-settings--connections)
+- **A tray panel on Windows.** Ferry opens beside its tray icon and goes away when you click
+  elsewhere; pin it to drag files in. Prefer a regular window? Switch in Settings → Window.
 - **Phones too.** On Android, share to Ferry from any app's Share menu, scan a QR code to receive,
   and find received files in Downloads/Ferry.
 - **Stays current.** Signed in-app updates on Windows, macOS, the Linux AppImage and Android.
 - **Command line.** The `ferry` CLI uses the same transfer engine.
+
+## Screenshots
+
+<p align="center">
+  <img src="branding/screenshots/desktop.png" alt="Ferry on the desktop: a share ticket for Holiday in Lisbon, sending to two people, with its QR code, Copy link and Require a password, above a locked ticket" width="68%">
+  <img src="branding/screenshots/tray-panel.png" alt="Ferry as a tray panel on Windows, with the Send tab and a pin in the header" width="29.5%">
+</p>
+<p align="center">
+  <img src="branding/play-store/screenshots/2-share-ticket.png" alt="A share ticket on Android, with Share link, Copy link and Require a password" width="24%">
+  <img src="branding/play-store/screenshots/3-receive-preview.png" alt="Receiving on Android: a share's files and sizes before download" width="24%">
+  <img src="branding/play-store/screenshots/4-receive-downloads.png" alt="A download in progress through a relay on Android" width="24%">
+  <img src="branding/play-store/screenshots/7-privacy.png" alt="Settings on Android: No relays, with Hide my IP address and Short links turned on" width="24%">
+</p>
 
 ## How it works
 
@@ -71,7 +105,9 @@ networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.
 | --- | --- | --- |
 | Windows x64 | In the app | Tested. Installers aren't code-signed yet, so SmartScreen asks you to confirm. |
 | macOS (Apple silicon and Intel) | In the app | Tested. Signed ad hoc but not notarized, so open it with right-click → **Open** the first time. |
-| Linux x64 | AppImage in the app; `.deb` through your package manager | Testing in progress. |
+| Windows ARM64 | In the app | Built and checked by CI on ARM64; not yet tested on a device. Not code-signed, like the x64 installers. |
+| Linux x64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Testing in progress. The `.rpm` is new and not yet tested on a device. |
+| Linux ARM64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Built and checked by CI on ARM64; not yet tested on a device. |
 | Android 10+ | In the app (the APK checks for new versions) | Tested. |
 | iPhone (iOS 26+) | The App Store | In development, not released yet. Shares only while Ferry is open; [why](docs/NETWORKING.md#limitations). |
 

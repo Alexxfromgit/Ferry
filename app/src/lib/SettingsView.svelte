@@ -169,7 +169,7 @@
         <input type="checkbox" bind:checked={settings.showArtwork} onchange={persist} />
         <span>
           Show artwork
-          <span class="muted hint">The Ferry mascot behind the app. Turn it off for a plainer look, e.g. when sharing your screen.</span>
+          <span class="muted hint">The Ferry mascot behind the app. Off by default for a plainer look; turn it on to see her behind every screen.</span>
         </span>
       </label>
     </section>
@@ -290,7 +290,7 @@
       </div>
     {/if}
     {#if updates.info?.support === "packageManager"}
-      <p class="muted hint">Install the latest Ferry .deb through your package manager.</p>
+      <p class="muted hint">Install the latest Ferry package (.deb or .rpm) through your package manager.</p>
     {:else if updates.info?.support === "unavailable"}
       <p class="muted hint">In-app updates are available in supported GitHub release builds.</p>
     {/if}
