@@ -67,6 +67,7 @@
         MainActor.assumeIsolated {
           self?.takeStopSharingRequest()
           self?.takeSharedFiles()
+          Self.removeOpenFerryPrompts()
         }
       }
       pickers.removeLeftovers()
@@ -79,6 +80,17 @@
       // Stop sharing tapped on the Live Activity while Ferry wasn't running.
       takeStopSharingRequest()
       takeSharedFiles()
+      Self.removeOpenFerryPrompts()
+    }
+
+    /// Ferry is open: notifications that only asked for that ("Sharing paused", files ready
+    /// from the share sheet) would linger in Notification Center saying nothing.
+    private nonisolated static func removeOpenFerryPrompts() {
+      UNUserNotificationCenter.current().getDeliveredNotifications { delivered in
+        let prompts = delivered.map(\.request.identifier).filter(FerryShared.asksToOpenFerry)
+        guard !prompts.isEmpty else { return }
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: prompts)
+      }
     }
 
     /// Files shared to Ferry from other apps' share sheets since Ferry last looked; Ferry shares
@@ -296,7 +308,7 @@
       content.title = "Sharing paused"
       content.body = "iOS paused Ferry in the background. Open Ferry so others can keep downloading."
       let request = UNNotificationRequest(
-        identifier: "ferry-background-ended", content: content, trigger: nil)
+        identifier: FerryShared.pausedNotificationID, content: content, trigger: nil)
       return Task {
         await withCheckedContinuation { done in
           UNUserNotificationCenter.current().add(request) { _ in done.resume() }

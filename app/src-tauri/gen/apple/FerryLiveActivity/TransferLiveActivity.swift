@@ -17,12 +17,12 @@ struct FerryWidgets: WidgetBundle {
 struct TransferLiveActivity: Widget {
   var body: some WidgetConfiguration {
     ActivityConfiguration(for: TransferActivityAttributes.self) { context in
-      LockScreenView(state: context.state)
+      LockScreenView(state: shown(context))
         .padding(16)
         .activityBackgroundTint(Color.night.opacity(0.88))
         .activitySystemActionForegroundColor(.ferryMagenta)
     } dynamicIsland: { context in
-      let state = context.state
+      let state = shown(context)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
           Glyph(state: state).font(.title2).padding(.leading, 6)
@@ -51,6 +51,19 @@ struct TransferLiveActivity: Widget {
 // ------------------------------------------------------------------------- views
 
 typealias State = TransferActivityAttributes.ContentState
+
+/// What to show. Ferry renews its state every few minutes while it runs (LiveTransfer.swift);
+/// a stale one means Ferry was ended (closed from the app switcher, or deleted), so the
+/// activity no longer shows a share or a download that has stopped, or a Stop button that
+/// can't do anything now.
+private func shown(_ context: ActivityViewContext<TransferActivityAttributes>) -> State {
+  guard context.isStale else { return context.state }
+  return State(
+    title: "Ferry isn't running",
+    text: context.state.sharing
+      ? "Open Ferry so others can keep downloading." : "Open Ferry to carry on.",
+    progress: nil, sharing: context.state.sharing, paused: true)
+}
 
 /// Ferry's mark: the ferry, or a pause sign once iOS paused the app.
 private struct Glyph: View {

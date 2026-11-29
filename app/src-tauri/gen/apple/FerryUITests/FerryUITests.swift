@@ -224,14 +224,36 @@ final class FerryUITests: XCTestCase {
     sleep(3)
     capture("activity-compact")
 
-    // The island sits at the top centre of the screen.
+    // Ferry's activity in the island. Another one (iOS's own, for a background download from
+    // an earlier test) may share it, so it's found by its widget rather than by position.
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-    springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025)).press(forDuration: 1.2)
+    let island = springboard.otherElements.matching(
+      NSPredicate(format: "identifier CONTAINS 'jindo-container-view' AND identifier CONTAINS 'ferry'")
+    ).firstMatch
+    if island.waitForExistence(timeout: 3) {
+      island.press(forDuration: 1.2)
+    } else {
+      // The island sits at the top centre of the screen.
+      springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025))
+        .press(forDuration: 1.2)
+    }
     sleep(2)
     capture("activity-expanded")
 
     let stop = springboard.buttons["Stop sharing"]
-    XCTAssert(stop.waitForExistence(timeout: 5), "No Stop sharing button in the island")
+    if !stop.waitForExistence(timeout: 5) {
+      // Another activity took the press (iOS's own, for a background download), and Ferry's
+      // isn't reachable on its own in the island. Notification Center shows it too.
+      XCUIDevice.shared.press(.home)
+      // Pulled down from the clock, clear of the island.
+      springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.005))
+        .press(
+          forDuration: 0.1,
+          thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.7)))
+      sleep(2)
+      capture("activity-notification-center")
+    }
+    XCTAssert(stop.waitForExistence(timeout: 5), "No Stop sharing button for Ferry's activity")
     stop.tap()
     sleep(4)
     capture("activity-stopped")
@@ -268,10 +290,27 @@ final class FerryUITests: XCTestCase {
     capture("sheet-open")
 
     let ferry = photos.cells.matching(NSPredicate(format: "label == 'Ferry'")).firstMatch
-    if !ferry.waitForExistence(timeout: 5) {
-      // Not among the first apps: the row scrolls sideways.
-      photos.collectionViews.firstMatch.swipeLeft()
+    // Not among the first apps (a phone with many apps): the apps' row, the one with
+    // Messages and Mail, scrolls sideways, and ends with More.
+    let appInRow = photos.cells.matching(NSPredicate(format: "label IN {'Messages', 'Mail'}"))
+      .firstMatch
+    if !ferry.waitForExistence(timeout: 2), appInRow.exists {
+      // Swiped at the row's height: once it scrolls, Messages and Mail are gone from view.
+      let screen = photos.windows.firstMatch
+      let origin = screen.coordinate(withNormalizedOffset: .zero)
+      let y = appInRow.frame.midY
+      let width = screen.frame.width
+      for _ in 0..<6 where !ferry.exists {
+        origin.withOffset(CGVector(dx: width * 0.85, dy: y))
+          .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: width * 0.1, dy: y)))
+        _ = ferry.waitForExistence(timeout: 1)
+      }
     }
+    let more = photos.cells.matching(NSPredicate(format: "label == 'More'")).firstMatch
+    if !ferry.exists, more.exists {
+      more.tap()
+    }
+    capture("sheet-apps")
     XCTAssert(ferry.waitForExistence(timeout: 5), "Ferry isn't in the share sheet")
     ferry.tap()
 

@@ -42,6 +42,17 @@ public enum FerryShared {
   /// The App Group of the app and its extensions.
   public static let appGroup = "group.com.xenvaultinteractive.ferry"
 
+  /// The notification that iOS paused Ferry with shares on.
+  public static let pausedNotificationID = "ferry-background-ended"
+  /// Notifications from the share extension that files are ready (one per batch).
+  public static let readyNotificationPrefix = "ferry-ready-"
+
+  /// Whether a notification only asks the person to open Ferry, so it says nothing once Ferry
+  /// is open. ("Download complete" isn't one of them: it says what happened.)
+  public static func asksToOpenFerry(_ identifier: String) -> Bool {
+    identifier == pausedNotificationID || identifier.hasPrefix(readyNotificationPrefix)
+  }
+
   /// Posted (as a Darwin notification) when Stop sharing is tapped outside the app.
   public static let stopSharingNotification = "com.xenvaultinteractive.ferry.app.stop-sharing"
   private static let stopSharingKey = "stopSharingRequestedAt"

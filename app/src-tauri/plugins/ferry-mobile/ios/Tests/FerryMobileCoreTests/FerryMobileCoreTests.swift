@@ -213,6 +213,16 @@ final class Scratch {
   }
 }
 
+@Suite struct NotificationTests {
+  @Test func onlyPromptsToOpenFerryAreCleared() {
+    #expect(FerryShared.asksToOpenFerry(FerryShared.pausedNotificationID))
+    #expect(FerryShared.asksToOpenFerry(FerryShared.readyNotificationPrefix + UUID().uuidString))
+    // "Download complete", from Tauri's notification plugin.
+    #expect(!FerryShared.asksToOpenFerry("1234"))
+    #expect(!FerryShared.asksToOpenFerry(UUID().uuidString))
+  }
+}
+
 @Suite struct URLTests {
   @Test func isInsideIgnoresTrailingSlashesAndLookalikes() {
     let folder = URL(filePath: "/data/Documents", directoryHint: .isDirectory)

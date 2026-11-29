@@ -116,7 +116,9 @@ final class ShareModel {
       names.count == 1
       ? "“\(names[0])” is ready. Tap to get its link."
       : "\(names.count) items are ready. Tap to get their link."
-    let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+    let request = UNNotificationRequest(
+      identifier: FerryShared.readyNotificationPrefix + UUID().uuidString, content: content,
+      trigger: nil)
     return await withCheckedContinuation { done in
       center.add(request) { error in done.resume(returning: error == nil) }
     }
