@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Regenerate THIRD_PARTY_NOTICES.md: `node scripts/third-party-notices.mjs` from the repo root.
 // Lists every Rust crate in the lock file, every npm package bundled into the app and every
 // Android library in the Android app, by license.

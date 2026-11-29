@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Binary `.ferry` files: `MAGIC`, a version byte, a kind byte, then the link payload, which
 //! names only the sender's device and the share's token (and, without relays, its addresses).
 //!

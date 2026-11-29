@@ -17,16 +17,25 @@ jobs:
         env:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BODY: ${{ github.event.pull_request.body }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          REPO: ${{ github.repository }}
         run: |
+          # Release Please PRs come from a branch in this repository, which only people with
+          # write access can push, whichever account or app token opened them.
+          if [ "$HEAD_REPO" = "$REPO" ] && [ "$HEAD_REF" = "release-please--branches--main" ]; then
+            echo "Release Please PR, no CLA needed."
+            exit 0
+          fi
           case "$AUTHOR" in
             Alexxfromgit|dependabot\[bot\]|github-actions\[bot\])
               echo "$AUTHOR doesn't need to sign the CLA."
               exit 0
               ;;
           esac
-          if printf '%s' "$BODY" | grep -Eiq '\[x\][[:space:]]*I agree to the Ferry Contributor License Agreement'; then
+          if printf '%s' "$BODY" | grep -Eiq '\[x\][[:space:]]*I agree to (version [0-9.]+ of )?the Ferry Contributor License Agreement'; then
             echo "$AUTHOR agreed to the CLA in this pull request."
           else
-            echo "::error::Please read CLA.md and tick \"I agree to the Ferry Contributor License Agreement\" in the pull request description."
+            echo "::error::Please read CLA.md, then add this line to the pull request description: - [x] I agree to version 1.0 of the Ferry Contributor License Agreement"
             exit 1
           fi

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 /** A transition length that drops to 0 when the person asked for reduced motion. Svelte
  *  transitions run through the Web Animations API, which app.css's reduced-motion rule
  *  doesn't reach. */

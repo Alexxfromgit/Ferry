@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Client of the short-link service (`docs/LINKS.md`): the sender registers
 //! `CODE → (device, token, home relay)`, and recipients look codes up.
 //!

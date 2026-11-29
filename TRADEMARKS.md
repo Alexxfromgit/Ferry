@@ -1,8 +1,8 @@
 # Ferry name and artwork
 
-Ferry's source code is licensed under the GPL-3.0 (see [NOTICE.md](NOTICE.md)). That license
-covers the code, not the brand. The following belong to Oleksandr Rubtsov (XenVault Interactive)
-and are not licensed to you:
+Ferry's source code is licensed under the GPL-3.0-only with additional terms (see
+[NOTICE.md](NOTICE.md)). That license covers the code, not the brand. The following belong to
+Oleksandr Rubtsov (XenVault Interactive) and are not licensed to you:
 
 - the name "Ferry" as the name of this app and its services,
 - the app icon, the .ferry file icon and the other icons under `app/src-tauri/icons/`,
@@ -15,8 +15,9 @@ and are not licensed to you:
 - Say that your project is "based on Ferry" or "a fork of Ferry", as long as it is clear that it
   is not the official app.
 - Build Ferry from source for your own use and keep the name and icons in that personal build.
-- Package unmodified official releases for a Linux distribution or similar, keeping the name and
-  icon, as long as the package points to the official project.
+- Package Ferry for a Linux distribution or similar, with only the changes needed to package it
+  for that distribution, keeping the name and icon, as long as the package points to the
+  official project.
 
 ## What you can't do without written permission
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! The phone side of receiving. Downloads land in app storage first (`<app data>/incoming`);
 //! once one completes, its files are copied into the shared Downloads collection under
 //! `Download/Ferry` and the app's copy is deleted. While anything is transferring or being

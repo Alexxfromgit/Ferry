@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 # Wraps a built Ferry.app in a macOS Installer package: ./scripts/macos-pkg.sh <Ferry.app> <out-dir>
 # Tauri has no .pkg target, so build.sh --bundle calls this after `tauri build`.
 #

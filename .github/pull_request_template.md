@@ -8,4 +8,4 @@
 
 ## Contributor License Agreement
 
-- [ ] I agree to the Ferry Contributor License Agreement ([CLA.md](https://github.com/Alexxfromgit/Ferry/blob/main/CLA.md)).
+- [ ] I agree to version 1.0 of the Ferry Contributor License Agreement ([CLA.md](https://github.com/Alexxfromgit/Ferry/blob/main/CLA.md)).

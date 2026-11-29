@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Dev-only: lets the UI run in a plain browser (`npm run dev`) with sample data, for design work
 // and screenshots. Loaded only when Vite is in dev mode and there is no Tauri backend.
 
@@ -148,6 +150,7 @@ export function installDevPreview() {
         case "list_downloads":
           return empty ? [] : downloads;
         case "open_project_page":
+        case "open_license":
         case "open_third_party_notices":
         case "set_panel_pinned":
         case "panel_hold":

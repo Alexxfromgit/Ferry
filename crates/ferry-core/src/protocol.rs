@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! The Ferry protocol (`ferry/1`): a recipient presents a share's token, and the password if
 //! the share is locked; the sender answers with the share's content hash and lets that device
 //! fetch it over `iroh-blobs`.

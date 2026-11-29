@@ -170,12 +170,13 @@ submitting changes.
 
 Copyright © 2026 Oleksandr Rubtsov. Ferry is free software under the
 [GNU General Public License v3.0 only](LICENSE), with the additional terms in
-[NOTICE.md](NOTICE.md): forks must keep the attribution to Ferry and its author, be clearly
-marked as modified, and use their own name and icon. The Ferry name, the app icons and the
+[NOTICE.md](NOTICE.md): anyone who distributes a modified version must keep the attribution to
+Ferry and its author, mark it clearly as modified, and use their own name and icon. The Ferry name, the app icons and the
 artwork under `branding/` aren't licensed for other apps; see [TRADEMARKS.md](TRADEMARKS.md).
 Ferry includes components under their own licenses; see the
 [third-party notices](THIRD_PARTY_NOTICES.md).
 
-Ferry versions up to and including 0.3.0 were released under the MIT License.
+Ferry versions up to and including 0.3.0 were released under the MIT License; see
+[NOTICE.md](NOTICE.md#earlier-versions).
 Contributions need the [Contributor License Agreement](CLA.md); see
 [CONTRIBUTING.md](CONTRIBUTING.md#license-and-cla).
