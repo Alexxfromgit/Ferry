@@ -47,9 +47,11 @@ targets:
       - path: Sources
       - path: Assets.xcassets
       - path: ferry-desktop_iOS
+      # Copied in by every Tauri build (gitignored), so missing in a fresh checkout.
       - path: assets
         buildPhase: resources
         type: folder
+        optional: true
       - path: LaunchScreen.storyboard
     info:
       path: ferry-desktop_iOS/Info.plist
