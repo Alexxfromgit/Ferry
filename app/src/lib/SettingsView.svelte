@@ -320,8 +320,8 @@
         Ferry {#if updates.info}<span class="h-count">{updates.info.version}</span>{/if}
       </h2>
       <p class="muted hint">
-        Files go straight from one device to another, end-to-end encrypted. Free and open
-        source under the MIT license.
+        Files go straight from one device to another, end-to-end encrypted. Made by Oleksandr
+        Rubtsov. Free and open source under the GPL-3.0 license.
       </p>
       <div class="links">
         <button onclick={() => openLink(api.openProjectPage)}>Source code</button>

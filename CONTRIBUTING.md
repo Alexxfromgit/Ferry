@@ -100,6 +100,15 @@ To preview the phone layout in a browser, run `npm --prefix app run dev` and ope
 5. Repeat a transfer with the devices on different networks to exercise internet discovery.
    Record the macOS version, chip, and whether Ferry reported **Direct** or **Via relay**.
 
+## License and CLA
+
+Ferry is licensed under the [GPL-3.0 only](LICENSE) with the additional terms in
+[NOTICE.md](NOTICE.md). Before your first pull request can be merged, read the
+[Contributor License Agreement](CLA.md) and tick "I agree to the Ferry Contributor License
+Agreement" in the pull request description. You keep the copyright in your work; the agreement
+lets the author ship Ferry, including the app store builds, and choose its license in the future.
+The CLA check fails until the box is ticked.
+
 ## Pull requests
 
 Use a Conventional Commit title such as `feat: add share expiry` or

@@ -57,6 +57,7 @@
     "longDescription": "Ferry sends files and folders straight from your computer to another person's, peer-to-peer and end-to-end encrypted, with no upload to a cloud service.",
     "resources": {
       "../../LICENSE": "LICENSE",
+      "../../NOTICE.md": "NOTICE.md",
       "../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../node_modules/@fontsource-variable/recursive/LICENSE": "LICENSE-Recursive.txt"
     },

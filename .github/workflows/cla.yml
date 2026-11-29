@@ -1,0 +1,32 @@
+name: CLA
+
+on:
+  pull_request_target:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  agreement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # This job reads PR metadata and never checks out or runs PR code.
+    steps:
+      - name: Check that the author agreed to CLA.md
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          case "$AUTHOR" in
+            Alexxfromgit|dependabot\[bot\]|github-actions\[bot\])
+              echo "$AUTHOR doesn't need to sign the CLA."
+              exit 0
+              ;;
+          esac
+          if printf '%s' "$BODY" | grep -Eiq '\[x\][[:space:]]*I agree to the Ferry Contributor License Agreement'; then
+            echo "$AUTHOR agreed to the CLA in this pull request."
+          else
+            echo "::error::Please read CLA.md and tick \"I agree to the Ferry Contributor License Agreement\" in the pull request description."
+            exit 1
+          fi
