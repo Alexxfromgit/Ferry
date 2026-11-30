@@ -168,6 +168,19 @@ The simulator can't run background tasks: background downloads, and iOS pausing 
 5. Repeat a transfer with the devices on different networks to exercise internet discovery.
    Record the macOS version, chip, and whether Ferry reported **Direct** or **Via relay**.
 
+## License and CLA
+
+Ferry is licensed under the [GPL-3.0-only](LICENSE) with the additional terms in
+[NOTICE.md](NOTICE.md). Read the [Contributor License Agreement](CLA.md) and tick "I agree to
+version 1.0 of the Ferry Contributor License Agreement" in the description of each pull request.
+The CLA check fails until it is ticked. You keep the copyright in your work; the agreement lets
+the author ship Ferry, including the app store builds, and choose its license in the future.
+Pull requests are squash-merged with their description as the commit message, so the ticked box
+stays in the history as the record of your agreement; keep it in the description.
+
+Start each new source file with the license header that `node scripts/license-headers.mjs`
+checks (run it with `--fix` to add it).
+
 ## Pull requests
 
 Use a Conventional Commit title such as `feat: add share expiry` or

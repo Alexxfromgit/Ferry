@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Tests for the UI state logic in store.svelte.ts, with the Tauri backend mocked.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { downloads as sampleDownloads, shares as sampleShares } from "./contract.generated";

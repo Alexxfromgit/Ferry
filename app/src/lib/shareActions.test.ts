@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Tests for turning sharing on and off, with the Tauri backend mocked.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { shares as sampleShares } from "./contract.generated";

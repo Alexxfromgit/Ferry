@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 """Generates Ferry's in-app artwork and installer images from the mascot scenes in branding/art/.
 
 Sources (the mascot in her chair on the dark neon backdrop, lots of empty space around her):

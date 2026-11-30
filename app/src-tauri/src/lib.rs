@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Ferry desktop shell: a thin Tauri layer over `ferry-core`.
 //!
 //! Commands map 1:1 to `Node` methods; core events are forwarded to the webview as
@@ -451,27 +453,34 @@ fn open_project_page(app: AppHandle) -> CmdResult<()> {
         .map_err(fail)
 }
 
-/// Opens the bundled third-party notices, or shows the file if nothing opens Markdown. Phones
-/// have no file to show, so they open this version's notices on GitHub.
-#[tauri::command]
-fn open_third_party_notices(app: AppHandle) -> CmdResult<()> {
+/// Opens a document bundled with the app, or shows the file if nothing opens Markdown. Phones
+/// have no file to show, so they open this version's copy on GitHub.
+fn open_bundled_doc(app: &AppHandle, name: &str) -> CmdResult<()> {
     #[cfg(mobile)]
     {
-        let url = format!(
-            "{PROJECT_PAGE}/blob/v{}/THIRD_PARTY_NOTICES.md",
-            app.package_info().version
-        );
+        let url = format!("{PROJECT_PAGE}/blob/v{}/{name}", app.package_info().version);
         return app.opener().open_url(url, None::<&str>).map_err(fail);
     }
     #[cfg_attr(mobile, allow(unreachable_code))]
     let path = app
         .path()
-        .resolve("THIRD_PARTY_NOTICES.md", BaseDirectory::Resource)
+        .resolve(name, BaseDirectory::Resource)
         .map_err(fail)?;
     app.opener()
         .open_path(path.to_string_lossy(), None::<&str>)
         .or_else(|_| app.opener().reveal_item_in_dir(&path))
         .map_err(fail)
+}
+
+/// Opens Ferry's license notice (NOTICE.md), which points to the GPL-3.0 text bundled beside it.
+#[tauri::command]
+fn open_license(app: AppHandle) -> CmdResult<()> {
+    open_bundled_doc(&app, "NOTICE.md")
+}
+
+#[tauri::command]
+fn open_third_party_notices(app: AppHandle) -> CmdResult<()> {
+    open_bundled_doc(&app, "THIRD_PARTY_NOTICES.md")
 }
 
 #[derive(Serialize)]
@@ -1158,6 +1167,7 @@ pub fn run() {
             #[cfg(mobile)]
             mobile_send::share_link,
             open_project_page,
+            open_license,
             open_third_party_notices,
         ])
         .build(tauri::generate_context!())

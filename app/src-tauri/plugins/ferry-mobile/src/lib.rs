@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Ferry's phone integration, called from the app's Rust code (never from the webview):
 //! saving received files into the shared Downloads collection, opening and sharing them,
 //! picking files to send and copying them into Ferry's storage, receiving files from other

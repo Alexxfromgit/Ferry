@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 #Requires -Version 7.3
 [CmdletBinding()]
 param(
@@ -14,6 +16,7 @@ try {
     npm.cmd --prefix app ci
 
     if ($Check) {
+        node scripts/license-headers.mjs
         npm.cmd --prefix app run check
         npm.cmd --prefix app test
         npm.cmd --prefix app run build

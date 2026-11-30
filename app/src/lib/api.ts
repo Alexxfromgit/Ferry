@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 import { invoke } from "@tauri-apps/api/core";
 import type { AppInfo, DownloadInfo, NodeStatus, Preview, SaveState, Settings, ShareInfo, UpdateInfo } from "./types";
 
@@ -59,6 +61,7 @@ export const api = {
   panelHold: (held: boolean) => invoke<void>("panel_hold", { held }),
   hidePanel: () => invoke<void>("hide_panel"),
   openProjectPage: () => invoke<void>("open_project_page"),
+  openLicense: () => invoke<void>("open_license"),
   openThirdPartyNotices: () => invoke<void>("open_third_party_notices"),
 };
 

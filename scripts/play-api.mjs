@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // A minimal Google Play Developer API client for the release scripts: signs in with the
 // service account key in PLAY_SERVICE_ACCOUNT_JSON and works inside one edit, which it discards.
 import { createSign } from "node:crypto";

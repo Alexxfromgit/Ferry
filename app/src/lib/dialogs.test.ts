@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Tests that native dialogs hold the Windows tray panel open, and always let it go again.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

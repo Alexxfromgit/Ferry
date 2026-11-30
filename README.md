@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/Alexxfromgit/Ferry/actions/workflows/ci.yml/badge.svg)](https://github.com/Alexxfromgit/Ferry/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Alexxfromgit/Ferry?sort=semver)](https://github.com/Alexxfromgit/Ferry/releases/latest)
-[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![License GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 
 Ferry sends files and folders straight from one device to another, even across the internet.
 There is no account and no cloud upload: the recipient downloads directly from you, on
@@ -169,6 +169,15 @@ submitting changes.
 
 ## License
 
-Ferry is available under the [MIT License](LICENSE). The artwork under `branding/` and the app
-icons are the author's own and aren't covered by it; see the
+Copyright © 2026 Oleksandr Rubtsov. Ferry is free software under the
+[GNU General Public License v3.0 only](LICENSE), with the additional terms in
+[NOTICE.md](NOTICE.md): anyone who distributes a modified version must keep the attribution to
+Ferry and its author, mark it clearly as modified, and use their own name and icon. The Ferry name, the app icons and the
+artwork under `branding/` aren't licensed for other apps; see [TRADEMARKS.md](TRADEMARKS.md).
+Ferry includes components under their own licenses; see the
 [third-party notices](THIRD_PARTY_NOTICES.md).
+
+Ferry versions up to and including 0.3.0 were released under the MIT License; see
+[NOTICE.md](NOTICE.md#earlier-versions).
+Contributions need the [Contributor License Agreement](CLA.md); see
+[CONTRIBUTING.md](CONTRIBUTING.md#license-and-cla).

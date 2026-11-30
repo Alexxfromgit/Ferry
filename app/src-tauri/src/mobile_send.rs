@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! The phone side of sending. Android hands out picked files, and files shared to Ferry from
 //! other apps, as `content://` URIs, which may stop working once the activity that received
 //! them is gone. Ferry copies them into its own storage (`<app data>/outgoing/<n>`) and shares

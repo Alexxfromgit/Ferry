@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
@@ -21,6 +23,7 @@ done
 npm --prefix app ci
 
 if "$check"; then
+    node scripts/license-headers.mjs
     npm --prefix app run check
     npm --prefix app test
     npm --prefix app run build

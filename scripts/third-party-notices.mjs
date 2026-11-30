@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Regenerate THIRD_PARTY_NOTICES.md: `node scripts/third-party-notices.mjs` from the repo root.
 // Lists every Rust crate in the lock file, every npm package bundled into the app and every
 // Android library in the Android app, by license.
@@ -131,8 +133,9 @@ writeFileSync(
   "THIRD_PARTY_NOTICES.md",
   `# Third-party notices
 
-Ferry is MIT licensed. It is built from the open-source components below, each under its own
-license. The full license texts are in each package's source (crates.io / npm / Maven).
+Ferry is licensed under the GPL-3.0 (see NOTICE.md). It is built from the open-source
+components below, each under its own license. The full license texts are in each package's source
+(crates.io / npm / Maven).
 
 ## Bundled font
 
@@ -147,7 +150,7 @@ The app icon (\`app/src-tauri/icons/source.png\`), the .ferry file icon
 (\`app/src-tauri/icons/ferry-file-source.png\`) and everything under \`branding/\` (the mascot
 scenes, the README banner, and the Google Play graphics and screenshots), along with the app,
 installer and website images made from them, are supplied by the project author. They are not
-covered by Ferry's MIT license or the licenses below.
+covered by Ferry's GPL-3.0 license or the licenses below (see TRADEMARKS.md).
 
 ## Libraries by license
 
