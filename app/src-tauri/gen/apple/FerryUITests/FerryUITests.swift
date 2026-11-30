@@ -91,9 +91,20 @@ final class FerryUITests: XCTestCase {
   /// won't move it out of Ferry's folder under XCUITest, so a file elsewhere is checked by
   /// hand.)
   func testOpenShareFile() throws {
+    try openTicketInFiles(ferryRunning: true)
+  }
+
+  /// The same when Ferry isn't running: the file launches Ferry, which still opens it (iOS hands
+  /// it over with the launch, which tao ignores; see OpenedFiles.swift).
+  func testOpenShareFileLaunchesFerry() throws {
+    try openTicketInFiles(ferryRunning: false)
+  }
+
+  private func openTicketInFiles(ferryRunning: Bool) throws {
     guard env("FERRY_TICKET")?.isEmpty == false else {
       throw XCTSkip("No ticket file in Ferry's folder (TEST_RUNNER_FERRY_TICKET)")
     }
+    if !ferryRunning { app.terminate() }
     let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
     files.launch()
     showOnMyiPhone(in: files)
@@ -125,6 +136,16 @@ final class FerryUITests: XCTestCase {
     let place = files.cells.containing(.staticText, identifier: "On My iPhone").firstMatch
     XCTAssert(place.waitForExistence(timeout: 10), "No On My iPhone in Files")
     place.tap()
+  }
+
+  /// Settings › Updates says that the App Store keeps Ferry up to date.
+  func testUpdatesComeFromTheAppStore() throws {
+    tab("Settings").tap()
+    let note = app.staticTexts["The App Store keeps Ferry up to date."]
+    XCTAssert(note.waitForExistence(timeout: 10), "Settings doesn't say where updates come from")
+    let failed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'couldn' AND label CONTAINS 'update'"))
+    XCTAssertEqual(failed.count, 0, "Settings couldn't load the update settings")
+    capture("settings-updates")
   }
 
   /// Pick photos, share them, and keep sharing while the other side downloads.

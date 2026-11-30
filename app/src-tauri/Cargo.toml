@@ -37,3 +37,8 @@ tauri-plugin-updater = { version = "2.14.1", default-features = false, features 
 tauri-plugin-barcode-scanner = "2.5.3"
 tauri-plugin-fs = "2.7.1"
 tauri-plugin-ferry-mobile = { path = "plugins/ferry-mobile" }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+# Held at 0.2.189: libc 0.2.191 limits `in6_ifreq` to macOS, and netdev (through iroh's netwatch)
+# uses it on iOS too, so newer libc doesn't build for iOS. Lift once netdev or libc is fixed.
+libc = "=0.2.189"

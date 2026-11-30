@@ -138,8 +138,9 @@ export type SaveState =
 
 export interface UpdateInfo {
   version: string;
-  /** `store`: Google Play delivers updates (Android Play build). */
-  support: "available" | "store" | "packageManager" | "unavailable";
+  /** `store`: Google Play delivers updates (Android Play build); `appStore`: the App Store does
+   *  (iPhone), with nothing for Ferry to check. */
+  support: "available" | "store" | "packageManager" | "unavailable" | "appStore";
   autoCheck: boolean;
   readyVersion: string | null;
 }

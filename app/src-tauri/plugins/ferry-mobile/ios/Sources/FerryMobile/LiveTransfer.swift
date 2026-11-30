@@ -155,8 +155,12 @@
       renewal = Task { [weak self] in
         while !Task.isCancelled {
           try? await Task.sleep(for: Self.renewEvery)
-          guard !Task.isCancelled, let self, let id = self.activityID, let state = self.shown
-          else { return }
+          guard !Task.isCancelled, let self else { return }
+          guard let id = self.activityID, let state = self.shown else {
+            // Nothing to renew: let the next activity start renewing again.
+            self.renewal = nil
+            return
+          }
           let content = Self.content(state)
           self.enqueue { await Self.update(id, to: content) }
         }

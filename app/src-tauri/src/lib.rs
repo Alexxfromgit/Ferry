@@ -9,6 +9,8 @@
 
 #[cfg(target_os = "android")]
 mod android_updates;
+#[cfg(target_os = "ios")]
+mod ios_updates;
 #[cfg(mobile)]
 mod mobile_receive;
 #[cfg(mobile)]
@@ -1142,6 +1144,8 @@ pub fn run() {
             panel::hide_panel,
             #[cfg(target_os = "android")]
             android_updates::update_info,
+            #[cfg(target_os = "ios")]
+            ios_updates::update_info,
             #[cfg(target_os = "android")]
             android_updates::set_auto_check_updates,
             #[cfg(target_os = "android")]

@@ -14,6 +14,9 @@
 
     override func load(webview: WKWebView) {
       super.load(webview: webview)
+      // Still during launch, before iOS delivers a file that opened Ferry, and after the app
+      // delegate exists (it doesn't yet when the plugin is made). On the main thread.
+      MainActor.assumeIsolated { OpenedFiles.install() }
       // The page draws edge to edge and keeps clear of the status bar and the home indicator
       // itself (viewport-fit=cover and env(safe-area-inset-*)). Left to adjust, the scroll view
       // insets the page as well, which leaves an empty band under the tab bar.

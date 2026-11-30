@@ -1738,6 +1738,7 @@ version = "0.3.0"
 dependencies = [
  "anyhow",
  "ferry-core",
+ "libc",
  "qrcode",
  "serde",
  "serde_json",

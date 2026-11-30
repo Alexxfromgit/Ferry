@@ -110,6 +110,7 @@
 		B9995C18E3B4E0DB4EAE239A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BA25AC193EAD705A08F633C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BE014A1CB4F5B00E4BB83AF8 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		D8CB1522058B32E16CB34DB4 /* ios_updates.rs */ = {isa = PBXFileReference; path = ios_updates.rs; sourceTree = "<group>"; };
 		EE08ED0A1CDF447F5423B0EF /* ferry-desktop_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "ferry-desktop_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		EEDF13D2134262E8EC79DFC6 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
@@ -255,6 +256,7 @@
 			isa = PBXGroup;
 			children = (
 				A51A49DD0440387C03023BCE /* android_updates.rs */,
+				D8CB1522058B32E16CB34DB4 /* ios_updates.rs */,
 				B356542EEE82459F579738E4 /* lib.rs */,
 				9DBDA9773AB25F496B2FA1E4 /* main.rs */,
 				57DC5F9E3895F79AE8097DE8 /* mobile_receive.rs */,

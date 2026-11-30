@@ -197,13 +197,18 @@
       else {
         throw FerryError("That is not a Ferry ticket file (.ferry).")
       }
+      // The URL iOS handed over when the file was opened carries the permission to read it;
+      // one rebuilt from the string doesn't, for a file outside Ferry's container.
+      let opened = OpenedFiles.take(url)
+      let source = opened?.url ?? url
+      let started = opened?.accessing ?? false
       return try await Task.detached(priority: .userInitiated) {
-        let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        let accessing = started || source.startAccessingSecurityScopedResource()
+        defer { if accessing { source.stopAccessingSecurityScopedResource() } }
         // Coordinated, so a file in iCloud Drive is downloaded first.
         var failure: NSError?
         var read: Result<Data, any Error> = .failure(FerryError("Couldn't read the file."))
-        NSFileCoordinator().coordinate(readingItemAt: url, options: [], error: &failure) { url in
+        NSFileCoordinator().coordinate(readingItemAt: source, options: [], error: &failure) { url in
           read = Result {
             let handle = try FileHandle(forReadingFrom: url)
             defer { try? handle.close() }

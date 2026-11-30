@@ -103,8 +103,14 @@
       }
       delegate = nil
       var urls: [URL] = []
-      for result in results.value {
-        urls.append(try await copy(result.itemProvider))
+      do {
+        for result in results.value {
+          urls.append(try await copy(result.itemProvider))
+        }
+      } catch {
+        // Nothing is shared then: the copies made so far go.
+        discard(urls)
+        throw error
       }
       return urls
     }

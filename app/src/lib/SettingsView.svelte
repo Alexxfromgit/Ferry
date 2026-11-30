@@ -270,7 +270,7 @@
   {/if}
   <section class="glass card">
     <h2 id="updates-heading" tabindex="-1">Updates</h2>
-    {#if updates.info}
+    {#if updates.info && updates.info.support !== "appStore"}
       <label class="check">
         <input
           type="checkbox"
@@ -291,7 +291,9 @@
         {/if}
       </div>
     {/if}
-    {#if updates.info?.support === "packageManager"}
+    {#if updates.info?.support === "appStore"}
+      <p class="muted hint">The App Store keeps Ferry up to date.</p>
+    {:else if updates.info?.support === "packageManager"}
       <p class="muted hint">Install the latest Ferry package (.deb or .rpm) through your package manager.</p>
     {:else if updates.info?.support === "unavailable"}
       <p class="muted hint">In-app updates are available in supported GitHub release builds.</p>
