@@ -333,6 +333,16 @@ that made the certificates print the two identity names.
 | Secret | `ASC_API_KEY_P8_B64` | The App Store Connect API key, base64 |
 | Secret | `ASC_KEY_ID`, `ASC_ISSUER_ID` | Its Key ID and Issuer ID |
 
+### Check the setup
+
+After setting or changing any of these secrets, run **Actions → Apple release check → Run
+workflow** on `main`, or `gh workflow run apple-release-check.yml --ref main`. It releases
+nothing. It checks that the `.p12` opens with its password and holds both Developer ID
+identities with their keys under the names in the secrets, signs a small test program and
+package with them, has Apple notarize that program with the App Store Connect key, and uses the
+key to find the iPhone app and its three bundle IDs (with App Groups) in App Store Connect.
+Each failure says which secret or setting to fix.
+
 ### What a release does
 
 - **Mac** (the `Installers (macos-…)` jobs): the certificates go into a temporary keychain,
