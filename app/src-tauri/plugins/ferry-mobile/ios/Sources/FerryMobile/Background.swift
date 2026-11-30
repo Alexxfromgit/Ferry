@@ -51,9 +51,20 @@
 
     func update(_ status: TransferStatus?) {
       self.status = status
-      if status == nil {
+      guard status == nil else { return }
+      pauseSoon?.cancel()
+      pauseSoon = nil
+      // Ending the Live Activity has to reach iOS before the background time is given back,
+      // or Ferry may be suspended first and leave the activity behind.
+      guard phase != .paused, let ending = set(.active) else {
         end()
-        if phase != .paused { set(.active) }
+        return
+      }
+      let task = self.task
+      Task { [weak self] in
+        await ending.value
+        // Unless something started again meanwhile, or the task ended already.
+        if self?.status == nil, self?.task == task { self?.end() }
       }
     }
 
@@ -81,10 +92,15 @@
     /// iOS is ending the background time, possibly early: show the pause if that hasn't
     /// happened yet, and let go once it has reached the Lock Screen.
     private func expired() {
-      let showing = set(.paused)
+      // iOS ends an app that still holds the task once this handler returns, so it is ended
+      // right here unless a last update has to go out first.
+      guard let showing = set(.paused) else {
+        end()
+        return
+      }
       let task = self.task
       Task { [weak self] in
-        await showing?.value
+        await showing.value
         // Unless Ferry came back on screen meanwhile, which ended the task already.
         if self?.task == task { self?.end() }
       }

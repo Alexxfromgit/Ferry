@@ -16,8 +16,14 @@ final class ShareViewController: UIViewController {
     // Ferry is dark, whatever the app sharing to it looks like.
     overrideUserInterfaceStyle = .dark
     let host = UIHostingController(
-      rootView: ShareView(model: model) { [weak self] in
-        self?.extensionContext?.completeRequest(returningItems: nil)
+      rootView: ShareView(model: model) { [weak self, model] in
+        // Cancel while copying: nothing is handed to Ferry.
+        if case .copying = model.phase {
+          model.cancel()
+          self?.extensionContext?.cancelRequest(withError: CocoaError(.userCancelled))
+        } else {
+          self?.extensionContext?.completeRequest(returningItems: nil)
+        }
       })
     addChild(host)
     host.view.frame = view.bounds
@@ -42,6 +48,12 @@ final class ShareModel {
   }
 
   var phase: Phase = .copying(done: 0, total: 0)
+  /// The person cancelled while the files were being copied.
+  private var cancelled = false
+
+  func cancel() {
+    cancelled = true
+  }
 
   func collect(_ providers: [NSItemProvider]) async {
     guard let inbox = Inbox.shared else {
@@ -57,8 +69,14 @@ final class ShareModel {
       let batch = try inbox.newBatch()
       var names: [String] = []
       for (index, provider) in files.enumerated() {
+        guard !cancelled else { break }
         phase = .copying(done: index, total: files.count)
         names.append(try await Self.copy(provider, to: batch, in: inbox).lastPathComponent)
+      }
+      // A cancelled batch is never marked complete, so Ferry never offers it.
+      guard !cancelled else {
+        try? FileManager.default.removeItem(at: batch)
+        return
       }
       try inbox.complete(batch)
       let notified = await remind(names)

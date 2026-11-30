@@ -167,15 +167,21 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
           read -ra existing <<< "$(security list-keychains -d user | tr -d '"' | xargs)"
           security list-keychains -d user -s "$keychain" "${existing[@]}"
-          echo "$API_KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
           {
             echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY"
             echo "APPLE_INSTALLER_SIGNING_IDENTITY=$INSTALLER_IDENTITY"
+            echo "FERRY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+          if [[ -z "$API_KEY" || -z "$API_KEY_ID" || -z "$API_ISSUER" ]]; then
+            echo "::warning::No App Store Connect API key in apple-release: the Mac app is signed but not notarized. See docs/RELEASING.md."
+            exit 0
+          fi
+          echo "$API_KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
+          {
             # Tauri notarizes the app with these.
             echo "APPLE_API_KEY=$API_KEY_ID"
             echo "APPLE_API_ISSUER=$API_ISSUER"
             echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
-            echo "FERRY_KEYCHAIN=$keychain"
           } >> "$GITHUB_ENV"
       - name: Build installers
         shell: pwsh
