@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! The tray panel (Windows): instead of a movable window, Ferry opens as a fixed, borderless
 //! panel next to its tray icon and hides when it loses focus, like a tray flyout.
 //!

@@ -1,3 +1,5 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -320,11 +322,16 @@
         Ferry {#if updates.info}<span class="h-count">{updates.info.version}</span>{/if}
       </h2>
       <p class="muted hint">
-        Files go straight from one device to another, end-to-end encrypted. Free and open
-        source under the MIT license.
+        Files go straight from one device to another, end-to-end encrypted.
+      </p>
+      <p class="muted hint legal">
+        Ferry by Oleksandr Rubtsov · github.com/Alexxfromgit/Ferry<br />
+        Copyright © 2026 Oleksandr Rubtsov. Free software under the GPL-3.0-only with additional
+        terms. It comes with no warranty.
       </p>
       <div class="links">
         <button onclick={() => openLink(api.openProjectPage)}>Source code</button>
+        <button class="quiet" onclick={() => openLink(api.openLicense)}>License</button>
         <button class="quiet" onclick={() => openLink(api.openThirdPartyNotices)}>Third-party notices</button>
       </div>
     </div>
@@ -479,6 +486,10 @@
 
   .about-text {
     padding: 1rem 0;
+  }
+
+  .legal {
+    margin-top: 0.5rem;
   }
 
   .links {

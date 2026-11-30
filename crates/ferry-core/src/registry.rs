@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Small JSON registry of shares and downloads, so both survive a restart.
 //!
 //! Blob data itself lives in the iroh-blobs store, and each share's full file list lives in its

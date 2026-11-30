@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // What a share's ticket and its compact strip both do, so the two views behave the same.
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { ask } from "./dialogs";

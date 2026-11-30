@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 fn main() {
     // Embed the current icon even when only the image files changed (the app icon is compiled
     // into the executable on Windows).

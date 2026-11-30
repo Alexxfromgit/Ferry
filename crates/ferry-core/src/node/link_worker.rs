@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Keeping the link service up to date: one worker makes every request to it, one at a time and
 //! paced, so a device stays under the service's write limit whatever happens at once.
 //!

@@ -31,6 +31,7 @@
   "bundle": {
     "active": true,
     "publisher": "Ferry",
+    "copyright": "Copyright © 2026 Oleksandr Rubtsov. GPL-3.0-only with additional terms.",
     "targets": "all",
     "icon": [
       "icons/32x32.png",
@@ -57,6 +58,8 @@
     "longDescription": "Ferry sends files and folders straight from your computer to another person's, peer-to-peer and end-to-end encrypted, with no upload to a cloud service.",
     "resources": {
       "../../LICENSE": "LICENSE",
+      "../../NOTICE.md": "NOTICE.md",
+      "../../TRADEMARKS.md": "TRADEMARKS.md",
       "../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../node_modules/@fontsource-variable/recursive/LICENSE": "LICENSE-Recursive.txt"
     },

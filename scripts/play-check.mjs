@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Checks that the Google Play service account can publish Ferry, without changing anything:
 // it opens an edit on the app, reads its tracks and uploads, and discards the edit.
 //

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 # Generates Ferry's icons from the source art (Windows, System.Drawing; no extra installs).
 #
 # App icon, from app/src-tauri/icons/source.png:

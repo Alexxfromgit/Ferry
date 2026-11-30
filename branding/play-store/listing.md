@@ -39,4 +39,4 @@ GOOD TO KNOW
 • The sender's device has to be online with sharing on until the download finishes.
 • Treat a link like a key: anyone who has it can download while the share is active, unless the share has a password.
 
-Ferry is free and open source under the MIT license.
+Ferry is free and open source under the GPL-3.0 license, made by Oleksandr Rubtsov.

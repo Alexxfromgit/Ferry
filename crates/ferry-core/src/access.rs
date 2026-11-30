@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 //! Share passwords: stored only as Argon2id hashes, checked by the sender, with a limit on how
 //! fast anyone can guess.
 

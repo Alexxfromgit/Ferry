@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Native dialogs, held open in the tray panel. A dialog takes focus from the panel, which would
 // hide it (and with it the dialog's owner) the moment the dialog appears; while one is up the
 // panel stays. Every desktop dialog holds, so it can't depend on the page knowing it's a panel:
