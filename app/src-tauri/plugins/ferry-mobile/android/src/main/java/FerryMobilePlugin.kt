@@ -57,6 +57,8 @@ class TransferArgs {
     var progress: Int? = null
     /** Shares are on: add a "Stop sharing" button, and no progress bar while nothing moves. */
     var sharing: Boolean = false
+    /** Something is downloading (used on iOS; Android's service covers it either way). */
+    var downloading: Boolean = false
 }
 
 @InvokeArg

@@ -109,6 +109,7 @@ networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.
 | Linux x64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Testing in progress. The `.rpm` is new and not yet tested on a device. |
 | Linux ARM64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Built and checked by CI on ARM64; not yet tested on a device. |
 | Android 10+ | In the app (the APK checks for new versions) | Tested. |
+| iPhone (iOS 26+) | The App Store | In development, not released yet. Shares only while Ferry is open; [why](docs/NETWORKING.md#limitations). |
 
 Under **Settings → Updates**, Ferry shows its current version and can check for updates
 automatically or on demand.

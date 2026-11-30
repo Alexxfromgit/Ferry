@@ -1,0 +1,5 @@
+xcuserdata/
+build/
+Externals/
+# Copied in by every build (bundle > resources in tauri.conf.json).
+assets/

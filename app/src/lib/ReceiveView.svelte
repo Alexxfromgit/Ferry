@@ -288,6 +288,9 @@
     margin: 0.8rem 0;
     padding: 0;
     display: grid;
+    /* Long names are cut short; without this the column grows to the longest name and pushes
+       the sizes past the card's edge. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.25rem;
     font-size: var(--t-sm);
   }
@@ -296,6 +299,10 @@
     display: flex;
     justify-content: space-between;
     gap: 1rem;
+  }
+
+  .files li > :last-child {
+    flex: none;
   }
 
   .name,

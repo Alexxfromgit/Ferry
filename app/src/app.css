@@ -199,6 +199,16 @@ input::placeholder {
   color: var(--ink-faint);
 }
 
+/* iOS zooms the page into a text field whose text is under 16px when it gets focus, and leaves
+   it zoomed, so the page scrolls sideways afterwards. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
+}
+
 input[type="text"]:focus,
 input[type="url"]:focus {
   border-color: rgb(255 45 149 / 0.6);

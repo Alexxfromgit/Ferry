@@ -3,7 +3,7 @@
 //
 // Checks that every tracked source file starts with Ferry's license header, as GPL-3.0 section 7
 // asks for files with additional terms: `node scripts/license-headers.mjs` from the repo root.
-// `--fix` adds the header to files that lack it (after a shebang line, if there is one).
+// `--fix` adds the header to files that lack it (after a shebang or swift-tools-version line).
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { extname } from "node:path";
@@ -17,6 +17,7 @@ const hash = (line) => `# ${line}`;
 const html = (line) => `<!-- ${line} -->`;
 const STYLES = {
   ".rs": slash, ".ts": slash, ".js": slash, ".mjs": slash, ".kt": slash, ".kts": slash,
+  ".swift": slash,
   ".sh": hash, ".py": hash, ".ps1": hash,
   ".svelte": html,
 };
@@ -34,7 +35,9 @@ for (const file of files) {
   if (!fix) continue;
   const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const header = [SPDX, COPYRIGHT].map(STYLES[extname(file)]).join(eol) + eol;
-  const shebang = text.startsWith("#!") ? text.slice(0, text.indexOf("\n") + 1) : "";
+  // A shebang, or Swift's tools version (which SwiftPM reads from the first line), stays first.
+  const first = text.startsWith("#!") || text.startsWith("// swift-tools-version");
+  const shebang = first ? text.slice(0, text.indexOf("\n") + 1) : "";
   writeFileSync(file, shebang + header + text.slice(shebang.length));
 }
 

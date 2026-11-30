@@ -96,6 +96,8 @@ jobs:
           - { platform: linux-x64, os: ubuntu-22.04, extensions: 'deb,rpm,AppImage', updater_extensions: AppImage }
           - { platform: linux-arm64, os: ubuntu-22.04-arm, extensions: 'deb,rpm,AppImage', updater_extensions: AppImage }
     runs-on: ${{ matrix.os }}
+    # Macs sign with the Developer ID certificates kept there; see docs/RELEASING.md.
+    environment: ${{ startsWith(matrix.platform, 'macos') && 'apple-release' || '' }}
     timeout-minutes: 60
     permissions:
       contents: read
@@ -138,6 +140,49 @@ jobs:
           sudo apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
             build-essential libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev libdbus-1-dev pkg-config patchelf libxdo-dev libfuse2 file xdg-utils
+      - name: Set up Developer ID signing
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE_P12_B64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          INSTALLER_IDENTITY: ${{ secrets.APPLE_INSTALLER_SIGNING_IDENTITY }}
+          API_KEY: ${{ secrets.ASC_API_KEY_P8_B64 }}
+          API_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          API_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [[ -z "$CERTIFICATE" ]]; then
+            echo "::notice::No Developer ID certificate in apple-release: the Mac app is signed ad hoc and not notarized. See docs/RELEASING.md."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/ferry-signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign -T /usr/bin/productsign -T /usr/bin/productbuild
+          rm "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          read -ra existing <<< "$(security list-keychains -d user | tr -d '"' | xargs)"
+          security list-keychains -d user -s "$keychain" "${existing[@]}"
+          {
+            echo "APPLE_SIGNING_IDENTITY=$SIGNING_IDENTITY"
+            echo "APPLE_INSTALLER_SIGNING_IDENTITY=$INSTALLER_IDENTITY"
+            echo "FERRY_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
+          if [[ -z "$API_KEY" || -z "$API_KEY_ID" || -z "$API_ISSUER" ]]; then
+            echo "::warning::No App Store Connect API key in apple-release: the Mac app is signed but not notarized. See docs/RELEASING.md."
+            exit 0
+          fi
+          echo "$API_KEY" | base64 --decode > "$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
+          {
+            # Tauri notarizes the app with these.
+            echo "APPLE_API_KEY=$API_KEY_ID"
+            echo "APPLE_API_ISSUER=$API_ISSUER"
+            echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey_$API_KEY_ID.p8"
+          } >> "$GITHUB_ENV"
       - name: Build installers
         shell: pwsh
         env:
@@ -154,6 +199,24 @@ jobs:
           } else {
             bash ./build.sh --bundle
           }
+      - name: Notarize the disk image and the installer package
+        if: runner.os == 'macOS' && env.APPLE_API_KEY_PATH != ''
+        run: |
+          # Tauri notarized the app inside; the DMG and the PKG are checked on their own. The
+          # package is signed by scripts/macos-pkg.sh; the disk image is signed here.
+          codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp target/release/bundle/dmg/*.dmg
+          for file in target/release/bundle/dmg/*.dmg target/release/bundle/pkg/*.pkg; do
+            xcrun notarytool submit "$file" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" \
+              --issuer "$APPLE_API_ISSUER" --wait --timeout 30m
+            xcrun stapler staple "$file"
+          done
+          spctl --assess --type open --context context:primary-signature -vv target/release/bundle/dmg/*.dmg
+          spctl --assess --type install -vv target/release/bundle/pkg/*.pkg
+      - name: Remove the signing keys
+        if: always() && runner.os == 'macOS'
+        run: |
+          if [[ -n "${FERRY_KEYCHAIN:-}" ]]; then security delete-keychain "$FERRY_KEYCHAIN"; fi
+          rm -f "$RUNNER_TEMP"/AuthKey_*.p8
       - name: Stage installers
         shell: pwsh
         run: |
@@ -179,6 +242,76 @@ jobs:
           retention-days: 7
           compression-level: 0
           overwrite: true
+
+  # The iPhone app goes to TestFlight (and from there to the App Store), not on the GitHub
+  # release. It waits for the App Store Connect key in apple-release; see docs/RELEASING.md.
+  build-ios:
+    name: iOS (TestFlight)
+    needs: [prepare, verify]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.verify.result == 'success' }}
+    runs-on: macos-26
+    environment: apple-release
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      API_KEY: ${{ secrets.ASC_API_KEY_P8_B64 }}
+      APPLE_API_KEY: ${{ secrets.ASC_KEY_ID }}
+      APPLE_API_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - name: Check the App Store Connect setup
+        id: setup
+        run: |
+          if [[ -z "$API_KEY" || -z "$APPLE_API_KEY" || -z "$APPLE_API_ISSUER" ]]; then
+            echo "::notice::Set ASC_API_KEY_P8_B64, ASC_KEY_ID and ASC_ISSUER_ID in apple-release to release the iPhone app. See docs/RELEASING.md."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v7
+        if: steps.setup.outputs.enabled == 'true'
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.setup.outputs.enabled == 'true'
+        with:
+          targets: aarch64-apple-ios
+      - uses: actions/setup-node@v7
+        if: steps.setup.outputs.enabled == 'true'
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - name: Build and sign for the App Store
+        if: steps.setup.outputs.enabled == 'true'
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          # A new build number for every upload, re-runs included (TestFlight rejects a
+          # repeated one): run 57 is 5701, its re-run 5702. The extensions get the same one.
+          BUILD_NUMBER=$(( RUN_NUMBER * 100 + RUN_ATTEMPT ))
+          brew install xcodegen
+          npm --prefix app ci
+          export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
+          echo "$API_KEY" | base64 --decode > "$APPLE_API_KEY_PATH"
+          # Xcode signs automatically with the key: Apple manages the distribution certificate.
+          npm --prefix app run tauri ios build -- --target aarch64 --export-method app-store-connect \
+            --build-number "$BUILD_NUMBER" --ci
+      - name: Upload to TestFlight
+        if: steps.setup.outputs.enabled == 'true'
+        env:
+          API_PRIVATE_KEYS_DIR: ${{ runner.temp }}
+        run: |
+          ipa=$(find app/src-tauri/gen/apple/build -name '*.ipa' | head -n 1)
+          [[ -n "$ipa" ]] || { echo "::error::No .ipa was built."; exit 1; }
+          xcrun altool --upload-app --type ios --file "$ipa" \
+            --apiKey "$APPLE_API_KEY" --apiIssuer "$APPLE_API_ISSUER"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
 
   publish:
     needs: [prepare, verify, build]

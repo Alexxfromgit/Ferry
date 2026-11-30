@@ -48,6 +48,10 @@
         "name": "Ferry share",
         "description": "Ferry share file",
         "role": "Viewer",
+        "rank": "Owner",
+        "contentTypes": [
+          "com.xenvaultinteractive.ferry.share"
+        ],
         "mimeType": "application/x-ferry",
         "androidIntentActionFilters": [
           "view"
@@ -62,6 +66,10 @@
       "../../TRADEMARKS.md": "TRADEMARKS.md",
       "../../THIRD_PARTY_NOTICES.md": "THIRD_PARTY_NOTICES.md",
       "../node_modules/@fontsource-variable/recursive/LICENSE": "LICENSE-Recursive.txt"
+    },
+    "iOS": {
+      "minimumSystemVersion": "26.0",
+      "developmentTeam": "LHVCC36XR3"
     },
     "macOS": {
       "signingIdentity": "-",

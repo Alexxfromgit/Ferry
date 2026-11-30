@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
+import XCTest
+
+/// End-to-end flows on a simulator or device, driven through Ferry's UI (a web view, which
+/// XCUITest sees through accessibility). Another Ferry (such as the `ferry` CLI on the Mac)
+/// plays the other side; see CONTRIBUTING.md ("iOS UI tests").
+///
+/// `scripts/ios-ui-tests.sh` runs them from a clean install, with the CLI sharing test files.
+/// Settings come from the environment, passed to `xcodebuild` with a `TEST_RUNNER_` prefix:
+/// - `FERRY_LINK`: a share link to receive (testReceive, testOpenLink).
+/// - `FERRY_TICKET`: set when `Trip.ferry` is in Ferry's folder (testOpenShareFile).
+/// - `FERRY_BIG_LINK`: a share big enough to watch in the background (testBackgroundDownload).
+/// - `FERRY_SHOTS`: a folder for screenshots (optional; they are always attached to the result).
+/// - `FERRY_SEND_WAIT`: seconds to keep a share on for the other side to download (testSend).
+@MainActor
+final class FerryUITests: XCTestCase {
+  private var app: XCUIApplication!
+  private var shot = 0
+
+  override func setUp() async throws {
+    continueAfterFailure = false
+    app = XCUIApplication()
+    // Tauri sends stdout and stderr through a pipe that a thread of its own reads and logs with
+    // os_log. Launched by XCTest, os_log also writes to stderr, which is that pipe: the reader
+    // blocks on its own pipe, then everything that logs does, the main thread included, and
+    // every UI query times out. Logging to stderr off breaks the loop.
+    app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+    // `TEST_RUNNER_FERRY_RUST_LOG=debug` gives Ferry's log file more detail.
+    if let level = env("FERRY_RUST_LOG") { app.launchEnvironment["RUST_LOG"] = level }
+    app.launch()
+    // The intro runs for about two seconds.
+    XCTAssert(tab("Receive").waitForExistence(timeout: 30), "Ferry didn't start")
+  }
+
+  /// Open a link, check the preview, download it and open the result.
+  func testReceive() throws {
+    let link = try XCTUnwrap(env("FERRY_LINK"), "Set TEST_RUNNER_FERRY_LINK to a share link")
+    tab("Receive").tap()
+    let field = app.textFields["Paste a Ferry link"]
+    XCTAssert(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText(link)
+    app.buttons["Check link"].tap()
+
+    let download = app.buttons["Download"]
+    XCTAssert(download.waitForExistence(timeout: 60), "No preview for the link")
+    capture("receive-preview")
+    assertFitsScreen("the preview")
+    download.tap()
+    allowSystemPrompt()
+
+    // Progress, every few seconds, until it is saved.
+    let saved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'On My iPhone'")).firstMatch
+    let deadline = Date.now.addingTimeInterval(600)
+    var n = 0
+    while !saved.exists, Date.now < deadline {
+      if n % 3 == 0 { capture("receive-progress") }
+      n += 1
+      sleep(2)
+    }
+    capture("receive-done")
+    XCTAssert(saved.exists, "The download wasn't saved")
+    assertFitsScreen("the downloads")
+
+    let open = app.buttons.matching(NSPredicate(format: "label IN {'Open', 'Show'}")).firstMatch
+    XCTAssert(open.waitForExistence(timeout: 10))
+    open.tap()
+    sleep(3)
+    capture("receive-opened")
+  }
+
+  /// A ferry:// link opened elsewhere (here, by the system) opens Ferry at its preview.
+  func testOpenLink() throws {
+    let link = try XCTUnwrap(env("FERRY_LINK"), "Set TEST_RUNNER_FERRY_LINK to a share link")
+    let fragment = try XCTUnwrap(link.firstIndex(of: "#"), "Not a full link: \(link)")
+    let url = try XCTUnwrap(URL(string: "ferry://s" + link[fragment...]))
+    XCUIDevice.shared.system.open(url)
+    // iOS asks before an app opens another one.
+    let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+    if open.waitForExistence(timeout: 5) { open.tap() }
+    XCTAssert(app.wait(for: .runningForeground, timeout: 20), "The link didn't open Ferry")
+    XCTAssert(app.buttons["Download"].waitForExistence(timeout: 60), "No preview for the link")
+    capture("open-link")
+  }
+
+  /// A .ferry file tapped in the Files app opens Ferry at its preview: Files hands Ferry a
+  /// file:// URL, which Ferry reads through iOS (as it must for a file outside its container).
+  /// scripts/ios-ui-tests.sh puts `Trip.ferry` where Ferry saves files, on the simulator only;
+  /// on an iPhone, save one there first and set `TEST_RUNNER_FERRY_TICKET=Trip.ferry`. (Files
+  /// won't move it out of Ferry's folder under XCUITest, so a file elsewhere is checked by
+  /// hand.)
+  func testOpenShareFile() throws {
+    try openTicketInFiles(ferryRunning: true)
+  }
+
+  /// The same when Ferry isn't running: the file launches Ferry, which still opens it (iOS hands
+  /// it over with the launch, which tao ignores; see OpenedFiles.swift).
+  func testOpenShareFileLaunchesFerry() throws {
+    try openTicketInFiles(ferryRunning: false)
+  }
+
+  private func openTicketInFiles(ferryRunning: Bool) throws {
+    guard env("FERRY_TICKET")?.isEmpty == false else {
+      throw XCTSkip("No ticket file in Ferry's folder (TEST_RUNNER_FERRY_TICKET)")
+    }
+    if !ferryRunning { app.terminate() }
+    let files = XCUIApplication(bundleIdentifier: "com.apple.DocumentsApp")
+    files.launch()
+    showOnMyiPhone(in: files)
+    // Ferry's own place, then the Ferry folder in it, where received files go.
+    for name in ["Ferry, Container", "Ferry, Folder"] {
+      let folder = files.cells[name]
+      XCTAssert(folder.waitForExistence(timeout: 10), "No \(name) in Files")
+      folder.tap()
+    }
+    let ticket = files.cells.containing(NSPredicate(format: "label BEGINSWITH 'Trip'")).firstMatch
+    XCTAssert(ticket.waitForExistence(timeout: 10), "Trip.ferry isn't in Ferry's folder")
+    capture("files-ferry-folder")
+    ticket.tap()
+    let opened = app.wait(for: .runningForeground, timeout: 20)
+    capture("files-tapped")
+    XCTAssert(opened, "Files didn't open Ferry")
+    XCTAssert(app.buttons["Download"].waitForExistence(timeout: 60), "No preview for the file")
+    capture("open-file")
+  }
+
+  /// Browse › On My iPhone in the Files app.
+  private func showOnMyiPhone(in files: XCUIApplication) {
+    let browse = files.tabBars.buttons["Browse"]
+    if browse.waitForExistence(timeout: 10) {
+      browse.tap()
+      // A second tap goes back to Browse's top level.
+      browse.tap()
+    }
+    let place = files.cells.containing(.staticText, identifier: "On My iPhone").firstMatch
+    XCTAssert(place.waitForExistence(timeout: 10), "No On My iPhone in Files")
+    place.tap()
+  }
+
+  /// Settings › Updates says that the App Store keeps Ferry up to date.
+  func testUpdatesComeFromTheAppStore() throws {
+    tab("Settings").tap()
+    let note = app.staticTexts["The App Store keeps Ferry up to date."]
+    XCTAssert(note.waitForExistence(timeout: 10), "Settings doesn't say where updates come from")
+    let failed = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'couldn' AND label CONTAINS 'update'"))
+    XCTAssertEqual(failed.count, 0, "Settings couldn't load the update settings")
+    capture("settings-updates")
+  }
+
+  /// Pick photos, share them, and keep sharing while the other side downloads.
+  func testSend() throws {
+    tab("Send").tap()
+    try shareAPhoto()
+
+    // The newest ticket is first.
+    let copy = app.buttons["Copy link"].firstMatch
+    allowSystemPrompt()
+    XCTAssert(copy.waitForExistence(timeout: 120), "The share wasn't made")
+    capture("send-ticket")
+    assertFitsScreen("the ticket")
+    copy.tap()
+    // `xcrun simctl pbpaste` now has the link for the other side.
+    print("FERRY_UI: link copied")
+
+    let wait = Int(env("FERRY_SEND_WAIT") ?? "") ?? 0
+    for i in 0..<(wait / 5) {
+      sleep(5)
+      if i % 3 == 0 { capture("send-serving") }
+    }
+    capture("send-end")
+  }
+
+  /// On the Send tab: Choose files → Photos & Videos → the first photos → Add.
+  private func shareAPhoto() throws {
+    app.buttons["Choose files"].tap()
+    let photos = app.buttons["Photos & Videos"]
+    XCTAssert(photos.waitForExistence(timeout: 10), "No choice between photos and files")
+    capture("send-choice")
+    photos.tap()
+
+    // The photo picker runs out of process; its grid shows up as images.
+    let grid = app.scrollViews.images
+    XCTAssert(grid.firstMatch.waitForExistence(timeout: 20), "The photo picker didn't open")
+    sleep(1)  // the picker slides in
+    // Photos only: the "Private Access to Photos" note above them has an image too.
+    let picks = grid.allElementsBoundByIndex.filter { $0.frame.width > 100 }.prefix(2)
+    XCTAssert(!picks.isEmpty, "No photos in the picker")
+    for photo in picks {
+      photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    }
+    capture("send-picked")
+    let add = app.buttons.matching(NSPredicate(format: "label IN {'Add', 'Done'}")).firstMatch
+    XCTAssert(add.waitForExistence(timeout: 5))
+    add.tap()
+  }
+
+  /// A download that carries on after Ferry leaves the screen, with its progress in the
+  /// Dynamic Island.
+  func testBackgroundDownload() throws {
+    let link = try XCTUnwrap(
+      env("FERRY_BIG_LINK"), "Set TEST_RUNNER_FERRY_BIG_LINK to a share of a large file")
+    tab("Receive").tap()
+    let field = app.textFields["Paste a Ferry link"]
+    XCTAssert(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText(link)
+    app.buttons["Check link"].tap()
+    let download = app.buttons["Download"]
+    XCTAssert(download.waitForExistence(timeout: 60), "No preview for the link")
+    download.tap()
+    allowSystemPrompt()
+    let pause = app.buttons["Pause"]
+    XCTAssert(pause.waitForExistence(timeout: 60), "The download didn't start")
+    sleep(3)
+    capture("bg-download-app")
+
+    XCUIDevice.shared.press(.home)
+    for _ in 0..<5 {
+      sleep(3)
+      capture("bg-download-home")
+    }
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025)).press(forDuration: 1.2)
+    sleep(2)
+    capture("bg-download-expanded")
+
+    app.activate()
+    sleep(3)
+    capture("bg-download-back")
+  }
+
+  /// The Live Activity: in the Dynamic Island while a share is on, expanded on a long press,
+  /// and its Stop sharing button, which opens Ferry and turns the shares off.
+  func testLiveActivity() throws {
+    tab("Send").tap()
+    let on = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Sharing'")).firstMatch
+    if !on.waitForExistence(timeout: 5) {
+      try shareAPhoto()
+      XCTAssert(on.waitForExistence(timeout: 120), "The share wasn't made")
+    }
+    if (on.value as? String) != "1" { on.tap() }
+    sleep(2)
+    capture("activity-app")
+
+    XCUIDevice.shared.press(.home)
+    sleep(3)
+    capture("activity-compact")
+
+    // Ferry's activity in the island. Another one (iOS's own, for a background download from
+    // an earlier test) may share it, so it's found by its widget rather than by position.
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+    let island = springboard.otherElements.matching(
+      NSPredicate(format: "identifier CONTAINS 'jindo-container-view' AND identifier CONTAINS 'ferry'")
+    ).firstMatch
+    if island.waitForExistence(timeout: 3) {
+      island.press(forDuration: 1.2)
+    } else {
+      // The island sits at the top centre of the screen.
+      springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025))
+        .press(forDuration: 1.2)
+    }
+    sleep(2)
+    capture("activity-expanded")
+
+    // A link (it opens Ferry, which stops sharing), so not necessarily a button.
+    let stop = springboard.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == 'Stop sharing'")).firstMatch
+    if !stop.waitForExistence(timeout: 5) {
+      // Another activity took the press (iOS's own, for a background download), and Ferry's
+      // isn't reachable on its own in the island. Notification Center shows it too.
+      XCUIDevice.shared.press(.home)
+      // Pulled down from the clock, clear of the island.
+      springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.005))
+        .press(
+          forDuration: 0.1,
+          thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.7)))
+      sleep(2)
+      capture("activity-notification-center")
+    }
+    XCTAssert(stop.waitForExistence(timeout: 5), "No Stop sharing button for Ferry's activity")
+    // After a fresh install, iOS asks under the activity whether to allow Ferry's.
+    let allow = springboard.buttons["Allow"]
+    if allow.exists { allow.tap() }
+    stop.tap()
+    sleep(4)
+    capture("activity-stopped")
+
+    app.activate()
+    sleep(2)
+    capture("activity-back-in-ferry")
+    XCTAssertEqual(on.value as? String, "0", "Stop sharing didn't turn the share off")
+  }
+
+  /// Photos → Share → Ferry: the Share Extension adds the photo, and Ferry shares it once
+  /// opened.
+  func testShareSheet() throws {
+    tab("Send").tap()
+    let before = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Sharing'")).count
+    XCUIDevice.shared.press(.home)
+
+    let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+    photos.launch()
+    // Photos' "What's New" on its first start.
+    let welcome = photos.buttons["Continue"]
+    if welcome.waitForExistence(timeout: 3) { welcome.tap() }
+    // The newest photo (the run adds one, so it was never shared before) is the last one.
+    XCTAssert(photos.images.firstMatch.waitForExistence(timeout: 20), "Photos shows no photo")
+    let grid = photos.scrollViews.images.count > 0 ? photos.scrollViews.images : photos.images
+    let photo = grid.element(boundBy: grid.count - 1)
+    sleep(1)
+    photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+    sleep(1)
+    let share = photos.buttons["Share"]
+    XCTAssert(share.waitForExistence(timeout: 10), "No Share button in Photos")
+    share.tap()
+    sleep(2)
+    capture("sheet-open")
+
+    let ferry = photos.cells.matching(NSPredicate(format: "label == 'Ferry'")).firstMatch
+    // Not among the first apps (a phone with many apps): the apps' row, the one with
+    // Messages and Mail, scrolls sideways, and ends with More.
+    let appInRow = photos.cells.matching(NSPredicate(format: "label IN {'Messages', 'Mail'}"))
+      .firstMatch
+    if !ferry.waitForExistence(timeout: 2), appInRow.exists {
+      // Swiped at the row's height: once it scrolls, Messages and Mail are gone from view.
+      let screen = photos.windows.firstMatch
+      let origin = screen.coordinate(withNormalizedOffset: .zero)
+      let y = appInRow.frame.midY
+      let width = screen.frame.width
+      for _ in 0..<6 where !ferry.exists {
+        origin.withOffset(CGVector(dx: width * 0.85, dy: y))
+          .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: width * 0.1, dy: y)))
+        _ = ferry.waitForExistence(timeout: 1)
+      }
+    }
+    let more = photos.cells.matching(NSPredicate(format: "label == 'More'")).firstMatch
+    if !ferry.exists, more.exists {
+      more.tap()
+    }
+    capture("sheet-apps")
+    XCTAssert(ferry.waitForExistence(timeout: 5), "Ferry isn't in the share sheet")
+    ferry.tap()
+
+    let ready = photos.staticTexts.matching(NSPredicate(format: "label CONTAINS 'ready in Ferry' OR label == 'Ready in Ferry'")).firstMatch
+    XCTAssert(ready.waitForExistence(timeout: 30), "The extension didn't finish")
+    capture("sheet-ready")
+    photos.buttons["Done"].tap()
+    sleep(1)
+
+    app.activate()
+    allowSystemPrompt()
+    tab("Send").tap()
+    let shares = app.switches.matching(NSPredicate(format: "label BEGINSWITH 'Sharing'"))
+    let deadline = Date.now.addingTimeInterval(60)
+    while shares.count <= before, Date.now < deadline { sleep(1) }
+    capture("sheet-shared-in-ferry")
+    XCTAssertGreaterThan(shares.count, before, "Ferry didn't share what was shared to it")
+  }
+
+  /// Leaving Ferry for longer than iOS allows in the background, then coming back.
+  func testBackground() throws {
+    XCUIDevice.shared.press(.home)
+    sleep(UInt32(env("FERRY_BACKGROUND_SECONDS").flatMap(UInt32.init) ?? 45))
+    app.activate()
+    sleep(2)
+    capture("background-return")
+  }
+
+  // ------------------------------------------------------------------- helpers
+
+  /// Answer the system's question about notifications, which Ferry asks once something
+  /// transfers, so it doesn't cover the app.
+  private func allowSystemPrompt() {
+    let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+    if allow.waitForExistence(timeout: 4) { allow.tap() }
+  }
+
+  /// A tab, whose label may carry a count ("Send 1").
+  private func tab(_ name: String) -> XCUIElement {
+    app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name) ")).firstMatch
+  }
+
+  private func env(_ name: String) -> String? {
+    ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
+  }
+
+  /// Nothing may scroll sideways: every element of the page fits the screen's width.
+  private func assertFitsScreen(_ what: String, file: StaticString = #filePath, line: UInt = #line) {
+    let width = app.windows.firstMatch.frame.width
+    let wide = app.webViews.firstMatch.descendants(matching: .any).allElementsBoundByIndex.filter {
+      $0.exists && $0.frame.width > 0 && $0.frame.maxX > width + 1
+    }
+    XCTAssert(
+      wide.isEmpty,
+      "\(what) is wider than the screen: \(wide.prefix(5).map { "\($0.label) \($0.frame)" })",
+      file: file, line: line)
+  }
+
+  private func capture(_ name: String) {
+    shot += 1
+    let label = String(format: "%02d-%@", shot, name)
+    let screenshot = XCUIScreen.main.screenshot()
+    let attachment = XCTAttachment(screenshot: screenshot)
+    attachment.name = label
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    if let dir = env("FERRY_SHOTS") {
+      try? screenshot.pngRepresentation.write(to: URL(filePath: dir).appending(path: "\(label).png"))
+    }
+  }
+}

@@ -1,16 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
-//! Phone-side helpers that don't need Android, kept here so they're tested on every platform.
-//! `android.rs` uses them.
+//! Phone-side helpers that don't need a phone, kept here so they're tested on every platform.
+//! `mobile_receive.rs` uses them.
 
-#![cfg_attr(not(target_os = "android"), allow(dead_code))]
+#![cfg_attr(desktop, allow(dead_code))]
 
 use std::path::{Path, PathBuf};
 
 use ferry_core::{DownloadInfo, DownloadStatus};
 
-/// Where received shares go, relative to shared storage.
+/// Where received shares go: relative to shared storage on Android (the Downloads collection),
+/// relative to the app's Documents folder on iOS (Files › On My iPhone › Ferry).
+#[cfg(not(target_os = "ios"))]
 pub const DOWNLOADS_DIR: &str = "Download/Ferry";
+#[cfg(target_os = "ios")]
+pub const DOWNLOADS_DIR: &str = "Ferry";
+
+/// What people call the place in [`DOWNLOADS_DIR`], for messages.
+#[cfg(not(target_os = "ios"))]
+pub const DOWNLOADS_NAME: &str = "Downloads";
+#[cfg(target_os = "ios")]
+pub const DOWNLOADS_NAME: &str = "Files";
 
 /// Title, text and percentage for the transfer notification, or `None` when nothing is
 /// transferring.
@@ -49,10 +59,10 @@ pub fn saving_text<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<(Stri
     let title = match names.as_slice() {
         [] => return None,
         [one] => format!(
-            "Saving {} to Downloads",
+            "Saving {} to {DOWNLOADS_NAME}",
             if one.is_empty() { "files" } else { one }
         ),
-        many => format!("Saving {} downloads to Downloads", many.len()),
+        many => format!("Saving {} downloads to {DOWNLOADS_NAME}", many.len()),
     };
     Some((title, "Copying files…".to_owned()))
 }
@@ -140,7 +150,8 @@ pub fn bytes(n: u64) -> String {
     }
 }
 
-/// MediaStore's `RELATIVE_PATH` for `file`: its folders below `root`, under Download/Ferry.
+/// Where `file` goes (MediaStore's `RELATIVE_PATH` on Android): its folders below `root`, under
+/// [`DOWNLOADS_DIR`].
 pub fn relative_dir(root: &Path, file: &Path) -> Result<String, String> {
     let parent = file.parent().ok_or("A file has no folder.")?;
     let below = parent
@@ -155,11 +166,98 @@ pub fn relative_dir(root: &Path, file: &Path) -> Result<String, String> {
     Ok(dir)
 }
 
+/// Whether a link is the one the Live Activity's Stop sharing button opens (iOS).
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
+pub fn is_stop_sharing_link(link: &str) -> bool {
+    link.trim()
+        .trim_end_matches('/')
+        .eq_ignore_ascii_case("ferry://stop-sharing")
+}
+
+/// Where iOS keeps an app's data: `…/Containers/Data/Application/<UUID>/`. The UUID changes
+/// when iOS moves the container, which it may do on any app update.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
+const CONTAINER_MARKER: &str = "/Containers/Data/Application/";
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
+const UUID_LEN: usize = 36;
+
+/// `text` (a saved JSON file) with paths recorded under an earlier iOS app container moved to
+/// the container `current` is in, or `None` when nothing had to change. Paths elsewhere are
+/// left alone.
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
+pub fn rebase_container(text: &str, current: &Path) -> Option<String> {
+    let current = current.to_str()?;
+    let at = current.find(CONTAINER_MARKER)? + CONTAINER_MARKER.len();
+    let uuid = current.get(at..at + UUID_LEN)?;
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    let mut changed = false;
+    while let Some(found) = rest.find(CONTAINER_MARKER) {
+        let start = found + CONTAINER_MARKER.len();
+        out.push_str(&rest[..start]);
+        rest = &rest[start..];
+        match rest.get(..UUID_LEN) {
+            Some(old) if is_uuid(old) && old != uuid => {
+                out.push_str(uuid);
+                rest = &rest[UUID_LEN..];
+                changed = true;
+            }
+            _ => {}
+        }
+    }
+    out.push_str(rest);
+    changed.then_some(out)
+}
+
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))] // iOS only
+fn is_uuid(s: &str) -> bool {
+    s.len() == UUID_LEN
+        && s.char_indices().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => c == '-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    #[test]
+    fn recognizes_the_stop_sharing_link() {
+        assert!(is_stop_sharing_link("ferry://stop-sharing"));
+        assert!(is_stop_sharing_link(" FERRY://Stop-Sharing/ "));
+        assert!(!is_stop_sharing_link("ferry://s/K7X2QP9A4MZT"));
+        assert!(!is_stop_sharing_link(
+            "https://ferry.xenvaultinteractive.com/stop-sharing"
+        ));
+    }
+
+    #[test]
+    fn paths_follow_a_moved_container() {
+        let old =
+            "/private/var/mobile/Containers/Data/Application/0A1B2C3D-0000-4000-8000-000000000001";
+        let new =
+            "/private/var/mobile/Containers/Data/Application/0A1B2C3D-0000-4000-8000-000000000002";
+        let text = format!(
+            r#"{{"destDir":"{old}/Library/Application Support/x/incoming","other":"/elsewhere"}}"#
+        );
+        let current = Path::new(new).join("Library/Application Support/x");
+        assert_eq!(
+            rebase_container(&text, &current).unwrap(),
+            format!(
+                r#"{{"destDir":"{new}/Library/Application Support/x/incoming","other":"/elsewhere"}}"#
+            )
+        );
+        // Already in the current container, or not on iOS at all: nothing to do.
+        let moved = rebase_container(&text, &current).unwrap();
+        assert_eq!(rebase_container(&moved, &current), None);
+        assert_eq!(rebase_container(&text, Path::new("/data/user/0/app")), None);
+        // Something that only looks like a container path is left alone.
+        let odd = format!("{new}/../Containers/Data/Application/not-a-uuid/x");
+        assert_eq!(rebase_container(&odd, &current), None);
+    }
 
     #[test]
     fn relative_dirs_keep_folders_below_the_download() {

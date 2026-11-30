@@ -3,7 +3,7 @@
 //! The phone side of receiving. Downloads land in app storage first (`<app data>/incoming`);
 //! once one completes, its files are copied into the shared Downloads collection under
 //! `Download/Ferry` and the app's copy is deleted. While anything is transferring or being
-//! saved, or any share is on (see `android_send.rs`), a foreground service with a notification
+//! saved, or any share is on (see `mobile_send.rs`), a foreground service with a notification
 //! keeps Ferry running with the screen off.
 //!
 //! Saving is tracked per download in `saved.json`. Each save is an *attempt*: only one runs per
@@ -168,6 +168,7 @@ impl Phone {
     /// Whether installing an update now would cut off work: files being copied into
     /// Downloads, a share being prepared, or a share sending to someone. (Downloads are
     /// checked by the caller.)
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))] // iOS updates through the App Store
     pub fn busy(&self) -> bool {
         let transfers = self.transfers.lock().unwrap();
         !transfers.saving.is_empty()
@@ -466,6 +467,7 @@ fn transfer_status(transfers: &Transfers) -> Option<TransferStatus> {
             text,
             progress,
             sharing,
+            downloading: !transfers.active.is_empty(),
         })
 }
 
@@ -755,6 +757,9 @@ pub fn retry_save(app: AppHandle, state: State<'_, AppState>, id: String) -> Cmd
 fn saved_files(app: &AppHandle, id: &str) -> CmdResult<Vec<SavedFile>> {
     match app.state::<Phone>().get(id) {
         Some(SaveState::Saved { files, .. }) => Ok(files),
-        _ => Err("This download hasn't been saved to Downloads yet.".into()),
+        _ => Err(format!(
+            "This download hasn't been saved to {} yet.",
+            phone::DOWNLOADS_NAME
+        )),
     }
 }

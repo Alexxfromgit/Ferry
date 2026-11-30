@@ -14,7 +14,7 @@ use tauri::{
     plugin::{Builder, PluginHandle, TauriPlugin},
 };
 
-use crate::{AppState, CmdResult, android::Phone, fail, save_settings};
+use crate::{AppState, CmdResult, fail, mobile_receive::Phone, save_settings};
 
 struct Updater<R: Runtime>(PluginHandle<R>);
 

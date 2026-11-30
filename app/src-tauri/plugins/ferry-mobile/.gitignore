@@ -1,0 +1,5 @@
+# The Tauri API the build script links in for the Swift package.
+/.tauri
+# SwiftPM and Xcode build output of the iOS package.
+/ios/.build
+/ios/.swiftpm

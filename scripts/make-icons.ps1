@@ -255,7 +255,12 @@ if (Test-Path $genRes) {
         if ((Test-Path $path) -and -not (Get-ChildItem $path)) { Remove-Item $path }
     }
 }
-Write-Host "Phone icons: icons/ios, icons/android (adaptive, background $edgeColor)$(if (Test-Path $genRes) { ', copied into gen/android' })"
+# `tauri ios init` fills the asset catalog from the desktop icon; the app uses the square iOS set.
+$genIos = Join-Path $root 'app\src-tauri\gen\apple\Assets.xcassets\AppIcon.appiconset'
+if (Test-Path $genIos) {
+    Copy-Item (Join-Path $icons 'ios\*.png') $genIos -Force
+}
+Write-Host "Phone icons: icons/ios, icons/android (adaptive, background $edgeColor)$(if (Test-Path $genRes) { ', copied into gen/android' })$(if (Test-Path $genIos) { ', copied into gen/apple' })"
 
 # ----------------------------------------------------------- .ferry file icon
 
