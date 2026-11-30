@@ -72,10 +72,11 @@ Ferry ships two Android builds from one project, chosen with the Gradle property
 | Updates | Play in-app updates | `latest.json` on downloads.xenvaultinteractive.com |
 | Channel code | `gen/android/app/src/play` | `gen/android/app/src/direct` |
 
-The Rust side reads the channel as `env!("FERRY_DISTRIBUTION")`. Phone-only Rust lives in
-`app/src-tauri/src/android.rs` (saving to Downloads/Ferry, the transfer notification),
-`android_send.rs` (copying picked or shared files into Ferry and sharing them, the notification's
-Stop button) and `android_updates.rs`. Their Kotlin halves are the `ferry-mobile` plugin in
+The Rust side reads the channel as `env!("FERRY_DISTRIBUTION")`. Phone Rust, shared with iOS,
+lives in `app/src-tauri/src/mobile_receive.rs` (saving to Downloads/Ferry, the transfer
+notification) and `mobile_send.rs` (copying picked or shared files into Ferry and sharing them,
+the notification's Stop button); Android-only Rust is `android_updates.rs`. Their Kotlin halves
+are the `ferry-mobile` plugin in
 `app/src-tauri/plugins/ferry-mobile` and `UpdatePlugin` in each channel folder. The plugin
 reports Android's side (Share menu, Stop button, copy progress) through a channel Rust passes
 to its `watch` command at startup.

@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-only
+# Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 # Run Ferry's iOS UI tests (app/src-tauri/gen/apple/FerryUITests) end to end, from a clean
 # install, with the `ferry` CLI on this Mac playing the other device.
 #

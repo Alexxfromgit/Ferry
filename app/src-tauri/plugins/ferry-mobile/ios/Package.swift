@@ -1,4 +1,6 @@
 // swift-tools-version:6.0
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // The iOS half of Ferry's phone integration (the Android half is in ../android). Built by the
 // plugin's build script through Tauri; `swift test` runs FerryMobileCore's tests on a Mac.
 

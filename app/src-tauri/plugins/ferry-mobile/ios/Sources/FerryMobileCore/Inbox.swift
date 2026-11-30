@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 import Foundation
 
 /// Files shared to Ferry from other apps' share sheets. The Share Extension can't run Ferry's
