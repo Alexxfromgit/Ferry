@@ -340,9 +340,10 @@ that made the certificates print the two identity names.
   signs the package, and the job signs the disk image, notarizes the DMG and the PKG, staples
   the tickets and checks both with `spctl`. The updater archive comes from the notarized app.
 - **iPhone** (`iOS (TestFlight)`): Xcode signs automatically with the API key, and the app goes
-  to TestFlight with the run number as its build number (`0.3.0.<run>`; both extensions get
-  the same). In App Store Connect add the build to a TestFlight group, then submit it for
-  review.
+  to TestFlight with a build number made from the run number and attempt
+  (`0.3.0.<run × 100 + attempt>`, so run 57 is `0.3.0.5701` and re-running it gives
+  `0.3.0.5702`; both extensions get the same). In App Store Connect add the build to a
+  TestFlight group, then submit it for review.
 
 To try Mac signing on your own Mac first, export the same values and build:
 

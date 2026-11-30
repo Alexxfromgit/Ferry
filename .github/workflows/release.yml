@@ -287,9 +287,12 @@ jobs:
       - name: Build and sign for the App Store
         if: steps.setup.outputs.enabled == 'true'
         env:
-          # A new build number for every upload; the extensions get the same one.
-          BUILD_NUMBER: ${{ github.run_number }}
+          RUN_NUMBER: ${{ github.run_number }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
+          # A new build number for every upload, re-runs included (TestFlight rejects a
+          # repeated one): run 57 is 5701, its re-run 5702. The extensions get the same one.
+          BUILD_NUMBER=$(( RUN_NUMBER * 100 + RUN_ATTEMPT ))
           brew install xcodegen
           npm --prefix app ci
           export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
