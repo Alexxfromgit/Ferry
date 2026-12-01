@@ -373,8 +373,11 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   `applinks:ferry.xenvaultinteractive.com`. Until then share links open the web page, which
   hands over to `ferry://`.
 - **Export compliance.** Ferry brings its own standard encryption (TLS over QUIC through
-  rustls). App Store Connect asks about it for each build until `ITSAppUsesNonExemptEncryption`
-  is set in `Info.ios.plist`, which needs the answers settled first.
+  rustls), and isn't offered on the App Store in France, which would need an ANSSI declaration.
+  So no documentation is required, and `ITSAppUsesNonExemptEncryption` is `NO` in
+  `gen/apple/project.yml`; App Store Connect stops asking for each build. In **Pricing and
+  Availability**, leave France out. Adding France later means uploading that declaration,
+  then setting the key to `YES` with the `ITSEncryptionExportComplianceCode` Apple gives back.
 - **App privacy and review.** App Store Connect needs a privacy policy URL and the app privacy
   answers. Reviewers can only try receiving with a sender online: keep a share running during
   review and put its link in the review notes.
