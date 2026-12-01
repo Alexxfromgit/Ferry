@@ -71,6 +71,11 @@ targets:
         # Tauri writes the app's version here on every build.
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Export compliance, so App Store Connect stops asking for each build: transfers use
+        # standard encryption (TLS 1.3 over QUIC, bundled with iroh), Ferry is open source, and
+        # it isn't offered on the App Store in France, so no documentation is required.
+        # Revisit this before adding France, which asks for an ANSSI declaration.
+        ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: ferry-desktop_iOS/ferry-desktop_iOS.entitlements
       properties:
