@@ -203,8 +203,9 @@ jobs:
         if: runner.os == 'macOS' && env.APPLE_API_KEY_PATH != ''
         run: |
           # Tauri notarized the app inside; the DMG and the PKG are checked on their own. The
-          # package is signed by scripts/macos-pkg.sh; the disk image is signed here.
-          codesign --sign "$APPLE_SIGNING_IDENTITY" --timestamp target/release/bundle/dmg/*.dmg
+          # package is signed by scripts/macos-pkg.sh. Tauri signs the disk image too, but it is
+          # signed again here (--force replaces that signature) so it surely has a timestamp.
+          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp target/release/bundle/dmg/*.dmg
           for file in target/release/bundle/dmg/*.dmg target/release/bundle/pkg/*.pkg; do
             xcrun notarytool submit "$file" --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY" \
               --issuer "$APPLE_API_ISSUER" --wait --timeout 30m
@@ -297,6 +298,9 @@ jobs:
           npm --prefix app ci
           export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
           echo "$API_KEY" | base64 --decode > "$APPLE_API_KEY_PATH"
+          # Xcode resolves the app's Swift packages before its build phase runs Cargo, and
+          # ferry-mobile's package needs ../.tauri/tauri-api, which the plugin's build script writes.
+          cargo check --locked -p tauri-plugin-ferry-mobile --target aarch64-apple-ios
           # Xcode signs automatically with the key: Apple manages the distribution certificate.
           npm --prefix app run tauri ios build -- --target aarch64 --export-method app-store-connect \
             --build-number "$BUILD_NUMBER" --ci
