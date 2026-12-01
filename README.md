@@ -16,7 +16,7 @@ Windows, macOS, Linux and Android.
 
 <!-- x-release-please-start-version -->
 
-Latest version: **0.3.0** · [Release notes][notes] · [All releases](https://github.com/Alexxfromgit/Ferry/releases)
+Latest version: **0.4.0** · [Release notes][notes] · [All releases](https://github.com/Alexxfromgit/Ferry/releases)
 
 | Platform | Download | Also available |
 | --- | --- | --- |
@@ -29,21 +29,21 @@ Latest version: **0.3.0** · [Release notes][notes] · [All releases](https://gi
 | Android 10+ | [APK from ferry.xenvaultinteractive.com](https://ferry.xenvaultinteractive.com/android) | |
 
 <!-- Release Please replaces only the first version on each line, so every line here has one. -->
-[notes]: https://github.com/Alexxfromgit/Ferry/releases/tag/v0.3.0
-[windows-x64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-x64.exe
-[windows-x64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-x64.msi
-[windows-arm64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-arm64.exe
-[windows-arm64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-windows-arm64.msi
-[macos-arm64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-arm64.dmg
-[macos-arm64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-arm64.pkg
-[macos-x64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-x64.dmg
-[macos-x64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-macos-x64.pkg
-[linux-x64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.AppImage
-[linux-x64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.deb
-[linux-x64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-x64.rpm
-[linux-arm64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.AppImage
-[linux-arm64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.deb
-[linux-arm64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.3.0-linux-arm64.rpm
+[notes]: https://github.com/Alexxfromgit/Ferry/releases/tag/v0.4.0
+[windows-x64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.exe
+[windows-x64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.msi
+[windows-arm64-exe]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.exe
+[windows-arm64-msi]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.msi
+[macos-arm64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.dmg
+[macos-arm64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.pkg
+[macos-x64-dmg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.dmg
+[macos-x64-pkg]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.pkg
+[linux-x64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.AppImage
+[linux-x64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.deb
+[linux-x64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-x64.rpm
+[linux-arm64-appimage]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.AppImage
+[linux-arm64-deb]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.deb
+[linux-arm64-rpm]: https://github.com/Alexxfromgit/Ferry/releases/latest/download/Ferry-0.4.0-arm64.rpm
 
 <!-- x-release-please-end -->
 

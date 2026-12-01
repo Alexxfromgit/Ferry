@@ -1,5 +1,38 @@
 # Changelog
 
+## [0.4.0](https://github.com/Alexxfromgit/Ferry/compare/v0.3.0...v0.4.0) (2026-11-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* Ferry is now licensed under GPL-3.0-only with additional terms (NOTICE.md); versions up to and including 0.3.0 remain available under MIT.
+
+### Features
+
+* add a branded startup splash on Android and desktop ([#26](https://github.com/Alexxfromgit/Ferry/issues/26)) ([abbe61b](https://github.com/Alexxfromgit/Ferry/commit/abbe61bcc785d7426e998b254550481e276222af))
+* add the iPhone app ([#41](https://github.com/Alexxfromgit/Ferry/issues/41)) ([c3f82c7](https://github.com/Alexxfromgit/Ferry/commit/c3f82c711e60eb9e8c51d3146fa5c47c443481a1))
+* hide my IP address ([#30](https://github.com/Alexxfromgit/Ferry/issues/30)) ([4ea86a2](https://github.com/Alexxfromgit/Ferry/commit/4ea86a26f45537e50626697633ca1b1f22f1bb07))
+* hide the mascot artwork by default ([#24](https://github.com/Alexxfromgit/Ferry/issues/24)) ([f750c70](https://github.com/Alexxfromgit/Ferry/commit/f750c7063db79541486a4738295ec6ad67f29915))
+* lock shares with passwords and keep IP addresses out of links ([#25](https://github.com/Alexxfromgit/Ferry/issues/25)) ([0857b01](https://github.com/Alexxfromgit/Ferry/commit/0857b01154645ad4055be1fea0a49898e1099207))
+* open Ferry as a tray panel on Windows ([#29](https://github.com/Alexxfromgit/Ferry/issues/29)) ([435fc7b](https://github.com/Alexxfromgit/Ferry/commit/435fc7b74f9b76fbc1db220b692c81bc3525b988))
+* short share links through Ferry's link service ([#28](https://github.com/Alexxfromgit/Ferry/issues/28)) ([ab3085c](https://github.com/Alexxfromgit/Ferry/commit/ab3085c55b2079a355187e828642aa10fc78e8d2))
+
+
+### Bug Fixes
+
+* **android:** don't require a camera, so Play offers Ferry without one ([#39](https://github.com/Alexxfromgit/Ferry/issues/39)) ([9db0b58](https://github.com/Alexxfromgit/Ferry/commit/9db0b58b381f1db70ab2ff7c284349869c347c24))
+
+
+### Dependencies
+
+* bump anyhow from 1.0.104 to 1.0.105 ([#32](https://github.com/Alexxfromgit/Ferry/issues/32)) ([5ae2af0](https://github.com/Alexxfromgit/Ferry/commit/5ae2af0e2b81fd1d4c91d13a49a69f589e14e38e))
+* bump clap from 4.6.7 to 4.6.9 ([#36](https://github.com/Alexxfromgit/Ferry/issues/36)) ([28854bc](https://github.com/Alexxfromgit/Ferry/commit/28854bcf42005b0081842388b5cd7267e7b4ac8e))
+
+
+### Documentation
+
+* relicense Ferry under GPL-3.0-only ([#42](https://github.com/Alexxfromgit/Ferry/issues/42)) ([b06cd17](https://github.com/Alexxfromgit/Ferry/commit/b06cd177277ec5c9921dbdbbe0174384e0e098d7))
+
 ## [0.3.0](https://github.com/Alexxfromgit/Ferry/compare/v0.2.0...v0.3.0) (2026-11-15)
 
 
