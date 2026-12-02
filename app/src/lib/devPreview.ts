@@ -150,6 +150,7 @@ export function installDevPreview() {
         case "list_downloads":
           return empty ? [] : downloads;
         case "open_project_page":
+        case "open_relay_guide":
         case "open_license":
         case "open_third_party_notices":
         case "set_panel_pinned":
@@ -165,6 +166,8 @@ export function installDevPreview() {
           return false;
         case "restart_needed":
           return false;
+        case "reset_device_id":
+          return !mobile;
         case "app_info":
           return mobile
             ? { platform: "android", mobile: true, distribution: "direct" }

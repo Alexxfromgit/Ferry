@@ -636,6 +636,40 @@ impl Node {
         Ok(())
     }
 
+    /// Give this device a new identity, used from the next start.
+    ///
+    /// Every link, short link and ticket file handed out before stops working; the shares stay
+    /// and get new links. The short links are taken off the service first, while the old key
+    /// can still sign their removal (best effort, for a few seconds). Removals left over can't
+    /// be signed with the new key, so they are dropped: their links lead to a device id that no
+    /// longer exists and run out on the service by themselves. The running node keeps its old
+    /// identity, with short links off, until it is restarted.
+    pub async fn reset_identity(&self) -> anyhow::Result<()> {
+        self.set_short_links(false);
+        self.stop_link_worker().await;
+        {
+            let mut registry = self.inner.registry.lock().unwrap();
+            registry.link_removals.clear();
+            // Nothing of the new identity is on the service yet.
+            registry.links_withdrawn = true;
+        }
+        self.try_persist()?;
+        let data_dir = self
+            .inner
+            .registry_path
+            .parent()
+            .context("the registry has no folder")?;
+        identity::regenerate_secret(&data_dir.join("secret.key"))?;
+        // The local-network key is made again when it is next needed.
+        match std::fs::remove_file(data_dir.join("lan.key")) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(e).context("removing the local network key");
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Stop serving and close the store. Active downloads resume on the next start.
     pub async fn shutdown(&self) -> anyhow::Result<()> {
         self.inner.downloads.lock().unwrap().clear();

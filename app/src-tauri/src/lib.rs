@@ -414,6 +414,22 @@ fn restart_needed(state: State<'_, AppState>) -> bool {
     needs_restart(&state.settings.lock().unwrap(), &state.node)
 }
 
+/// Developer option: give this device a new ID. Every link sent before stops working. Returns
+/// `true` when Ferry restarts to use it; phones can't restart themselves, so the new ID takes
+/// effect when Ferry is next opened.
+#[tauri::command]
+#[cfg_attr(mobile, allow(unused_variables))]
+async fn reset_device_id(app: AppHandle, state: State<'_, AppState>) -> CmdResult<bool> {
+    state.node.reset_identity().await.map_err(fail)?;
+    #[cfg(desktop)]
+    {
+        app.request_restart();
+        Ok(true)
+    }
+    #[cfg(mobile)]
+    Ok(false)
+}
+
 /// Save settings. Returns `true` when a restart is needed for them to take effect.
 #[tauri::command]
 #[cfg_attr(mobile, allow(unused_variables))]
@@ -453,6 +469,13 @@ fn open_project_page(app: AppHandle) -> CmdResult<()> {
     app.opener()
         .open_url(PROJECT_PAGE, None::<&str>)
         .map_err(fail)
+}
+
+/// Opens the guide to running your own relay, for Settings → Connections → How to.
+#[tauri::command]
+fn open_relay_guide(app: AppHandle) -> CmdResult<()> {
+    let url = format!("{PROJECT_PAGE}/blob/main/docs/NETWORKING.md#self-hosting-a-relay-outline");
+    app.opener().open_url(url, None::<&str>).map_err(fail)
 }
 
 /// Opens a document bundled with the app, or shows the file if nothing opens Markdown. Phones
@@ -1128,6 +1151,7 @@ pub fn run() {
             get_settings,
             restart_needed,
             set_settings,
+            reset_device_id,
             #[cfg(desktop)]
             updates::update_info,
             #[cfg(desktop)]
@@ -1171,6 +1195,7 @@ pub fn run() {
             #[cfg(mobile)]
             mobile_send::share_link,
             open_project_page,
+            open_relay_guide,
             open_license,
             open_third_party_notices,
         ])

@@ -93,14 +93,18 @@
       {/if}
     </div>
   {:else}
+    <!-- The hint sits on its own line, so the buttons stay put when it changes (pinning the
+         panel shortens it). -->
     <div class="actions">
-      <button class="primary" onclick={() => pick(false)}>Choose files</button>
-      <button onclick={() => pick(true)}>Choose a folder</button>
+      <div class="buttons">
+        <button class="primary" onclick={() => pick(false)}>Choose files</button>
+        <button onclick={() => pick(true)}>Choose a folder</button>
+      </div>
       {#if app.panel && !app.pinned}
-        <span class="muted hint">
+        <p class="muted hint">
           or <button class="link" onclick={pinFromHint}>pin Ferry</button> and drop them here
-        </span>
-      {:else if !isMobile()}<span class="muted hint">or drop them here</span>{/if}
+        </p>
+      {:else if !isMobile()}<p class="muted hint">or drop them here</p>{/if}
     </div>
   {/if}
   </div>
@@ -200,14 +204,18 @@
   }
 
   .actions {
+    display: grid;
+    gap: 0.55rem;
+  }
+
+  .buttons {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: 0.6rem;
   }
 
   .hint {
     font-size: var(--t-sm);
-    margin-left: 0.4rem;
   }
 
   .importing {

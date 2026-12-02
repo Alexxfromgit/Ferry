@@ -32,6 +32,18 @@ pub fn load_or_create_secret(path: &Path) -> anyhow::Result<SecretKey> {
     Ok(key)
 }
 
+/// Replace the node's secret key with a new one, for the next start.
+///
+/// This gives the device a new node id: every link handed out before stops working.
+pub fn regenerate_secret(path: &Path) -> anyhow::Result<SecretKey> {
+    let key = SecretKey::generate();
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    crate::util::write_atomic_private(path, hex::encode(key.to_bytes()).as_bytes())?;
+    Ok(key)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,5 +76,15 @@ mod tests {
         let a = load_or_create_secret(&path).unwrap();
         let b = load_or_create_secret(&path).unwrap();
         assert_eq!(a.public(), b.public());
+    }
+
+    #[test]
+    fn a_new_key_replaces_the_old_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("secret.key");
+        let old = load_or_create_secret(&path).unwrap();
+        let new = regenerate_secret(&path).unwrap();
+        assert_ne!(old.public(), new.public());
+        assert_eq!(load_or_create_secret(&path).unwrap().public(), new.public());
     }
 }

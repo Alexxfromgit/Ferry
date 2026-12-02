@@ -532,3 +532,45 @@ async fn without_relays_codes_are_taken_off_the_service_once_and_come_back_with_
     .await;
     sender.shutdown().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_device_id_takes_the_old_short_links_off_and_keeps_the_shares() {
+    let tmp = tempfile::tempdir().unwrap();
+    let file = tmp.path().join("notes.txt");
+    std::fs::write(&file, b"x").unwrap();
+    let mock = MockService::default();
+    let base = mock.start().await;
+    let book = MemoryLookup::new();
+    let dir = tmp.path().join("sender");
+    let sender = node_with(&dir, Some(&base), &book).await;
+    let old_id = sender.status().node_id;
+    let share = sender.create_share(vec![file]).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !mock.links.lock().unwrap().contains_key(&share.code) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the short link was registered");
+
+    sender.reset_identity().await.unwrap();
+    assert!(
+        !mock.links.lock().unwrap().contains_key(&share.code),
+        "the old short link is removed while the old key can still sign it"
+    );
+    sender.shutdown().await.unwrap();
+    drop(sender);
+
+    let sender = node_with(&dir, Some(&base), &book).await;
+    assert_ne!(sender.status().node_id, old_id);
+    let again = sender.share(&share.id).expect("the share stays");
+    assert_ne!(again.code, share.code, "a new id makes new codes");
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !mock.links.lock().unwrap().contains_key(&again.code) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the new short link was registered");
+    sender.shutdown().await.unwrap();
+}
