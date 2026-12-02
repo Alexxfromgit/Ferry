@@ -24,13 +24,24 @@ docs/RELEASING.md.
 
 ## Age ratings (IARC questionnaire)
 
-- **Category:** "Utility, Productivity, Communication, or Other".
-- Violence, fear, sexuality, gambling, language, controlled substances, crude humour: **No**.
-- **Does the app allow users to interact or exchange content with each other?** **Yes**: people
-  send each other files of any kind.
-- **Does it share the user's current physical location with other users?** **No**.
-- **Does it allow purchases of digital goods?** **No**.
-- **Is it a web browser or search engine?** **No**.
+Or reuse the IARC certificate ID from Google Play (Play Console → Policy → App content →
+Content rating). Answering here:
+
+- **App type:** All Other App Types.
+- **Ratings-relevant content in the app package:** No.
+- **Users interact or exchange content (text, images, audio):** **Yes**: people send each other
+  files of any kind.
+- **Shared, user-generated content is the primary source of content:** **Yes**.
+- **Public sharing of nudity / of real-world graphic violence:** No: shares are private, person
+  to person.
+- **Block users, report users, chat moderation:** No (Ferry has none, and no chat).
+- **Interactions limited to invited friends only:** **Yes**: only people given a share's link,
+  QR code or `.ferry` file (and its password, if set) can open it; there's no public feed.
+- **Online content not part of the download:** No.
+- **Promotes or sells age-restricted products:** No.
+- **Shares precise location, digital purchases, cash rewards or NFTs, web browser or search
+  engine, news or educational:** No.
+- **Ratings from a ratings board, or physical media:** No.
 
 Expect a rating such as IARC 3+/PEGI 3 with the descriptor "Users Interact".
 
