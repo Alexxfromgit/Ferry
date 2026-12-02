@@ -80,6 +80,7 @@
 		1E28A9FEF7B81251E8EFF50C /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		285107A2E23B28A7EF5B00F2 /* FerryShare.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = FerryShare.entitlements; sourceTree = "<group>"; };
 		33224A08DA78A1D7A1D5D319 /* SystemConfiguration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SystemConfiguration.framework; path = System/Library/Frameworks/SystemConfiguration.framework; sourceTree = SDKROOT; };
+		34D601C806D091E066D86570 /* msix.rs */ = {isa = PBXFileReference; path = msix.rs; sourceTree = "<group>"; };
 		3548C0873CC1EA3DC19FA5AA /* assets */ = {isa = PBXFileReference; lastKnownFileType = folder; path = assets; sourceTree = SOURCE_ROOT; };
 		441A16F11769A0836DF0A941 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		444C0FF6A8EBFD060D639796 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -261,6 +262,7 @@
 				9DBDA9773AB25F496B2FA1E4 /* main.rs */,
 				57DC5F9E3895F79AE8097DE8 /* mobile_receive.rs */,
 				601F94FBE353E7EC905D8A70 /* mobile_send.rs */,
+				34D601C806D091E066D86570 /* msix.rs */,
 				03C68B0B07AE7CD391B8D610 /* panel.rs */,
 				9C60372CCDBDBEFBDEC413FE /* phone.rs */,
 				7B979E525C406CDE7B8C60FE /* updates.rs */,

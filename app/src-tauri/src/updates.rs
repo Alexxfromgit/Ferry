@@ -19,6 +19,7 @@ enum UpdateSupport {
     Available,
     PackageManager,
     /// The Microsoft Store installs updates (the MSIX build).
+    #[cfg(windows)]
     MicrosoftStore,
     Unavailable,
 }
