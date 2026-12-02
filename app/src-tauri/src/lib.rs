@@ -8,6 +8,8 @@
 //! the UI may have missed events, `ferry-resync` tells it to reload its lists.
 
 #[cfg(target_os = "android")]
+mod android_ui;
+#[cfg(target_os = "android")]
 mod android_updates;
 #[cfg(target_os = "ios")]
 mod ios_updates;
@@ -1194,6 +1196,10 @@ pub fn run() {
             mobile_send::share_items,
             #[cfg(mobile)]
             mobile_send::share_link,
+            #[cfg(target_os = "android")]
+            android_ui::haptic,
+            #[cfg(target_os = "android")]
+            android_ui::set_back_enabled,
             open_project_page,
             open_relay_guide,
             open_license,

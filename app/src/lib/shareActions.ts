@@ -2,6 +2,7 @@
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // What a share's ticket and its compact strip both do, so the two views behave the same.
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { haptic } from "./haptics";
 import { ask } from "./dialogs";
 import { api, message } from "./api";
 import { bytes, plural } from "./format";
@@ -13,6 +14,7 @@ export async function copyLink(share: ShareInfo) {
   try {
     const fresh = await api.getShare(share.id);
     await writeText(fresh.link);
+    haptic("confirm");
     toast("Link copied. Paste it into any chat or email.");
   } catch (err) {
     toast(`Couldn't copy the link: ${message(err)}`, true);

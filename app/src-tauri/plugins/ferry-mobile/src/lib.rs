@@ -53,7 +53,8 @@ pub struct TransferStatus {
 }
 
 /// What the phone tells Ferry, through the channel given to [`FerryMobile::watch`].
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+// Not `Eq`: the back gesture's progress is a float.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -76,6 +77,36 @@ pub enum MobileEvent {
     BackgroundEnded,
     /// Progress of [`FerryMobile::stage`].
     StageProgress { done_bytes: u64, total_bytes: u64 },
+    /// Android: the back gesture or button, while [`FerryMobile::set_back_enabled`] has Ferry
+    /// take it. `progress` (0–1) and `edge` (1 from the left, -1 from the right) follow the
+    /// gesture for the predictive-back preview; `phase` "invoked" is Back itself.
+    Back {
+        phase: BackPhase,
+        progress: f32,
+        edge: i8,
+    },
+}
+
+/// Where a back gesture is (see [`MobileEvent::Back`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum BackPhase {
+    Started,
+    Progress,
+    Cancelled,
+    Invoked,
+}
+
+/// What a haptic marks (see [`FerryMobile::haptic`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Haptic {
+    /// A small step: a toggle, a tab.
+    Tick,
+    /// Something done: a share made, a download finished, a link copied.
+    Confirm,
+    /// Something refused: an error.
+    Reject,
 }
 
 /// The result of copying picked items into Ferry's storage.
@@ -131,6 +162,18 @@ struct UriArgs<'a> {
 #[derive(Serialize)]
 struct UrisArgs<'a> {
     uris: &'a [String],
+}
+
+#[cfg(target_os = "android")]
+#[derive(Serialize)]
+struct HapticArgs {
+    kind: Haptic,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Serialize)]
+struct BackArgs {
+    enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -222,6 +265,22 @@ impl<R: Runtime> FerryMobile<R> {
     /// Offer a text, such as a share link, through the share sheet.
     pub fn share_text(&self, text: &str, title: Option<&str>) -> Result<(), String> {
         self.call::<Ignored>("shareText", TextArgs { text, title })
+            .map(drop)
+    }
+
+    /// Play the system's touch feedback for `kind`. Android follows the phone's own
+    /// touch-feedback setting.
+    #[cfg(target_os = "android")]
+    pub fn haptic(&self, kind: Haptic) -> Result<(), String> {
+        self.call::<Ignored>("haptic", HapticArgs { kind })
+            .map(drop)
+    }
+
+    /// Whether Back goes to Ferry's page (as [`MobileEvent::Back`]) or to the activity, which
+    /// sends Ferry to the background.
+    #[cfg(target_os = "android")]
+    pub fn set_back_enabled(&self, enabled: bool) -> Result<(), String> {
+        self.call::<Ignored>("setBackEnabled", BackArgs { enabled })
             .map(drop)
     }
 

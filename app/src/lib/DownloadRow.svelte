@@ -4,10 +4,14 @@
   import { ask } from "./dialogs";
   import { api, message } from "./api";
   import { bytes, duration, shortId } from "./format";
-  import { app, downloadsName, isMobile, savedLocation, toast } from "./store.svelte";
+  import { app, downloadsName, isAndroid, isMobile, savedLocation, toast } from "./store.svelte";
   import type { DownloadInfo } from "./types";
 
-  let { download }: { download: DownloadInfo } = $props();
+  import { slide } from "svelte/transition";
+  import Icon from "./m3/Icon.svelte";
+
+  /** `motion`: how long the row takes to slide in and out (0: it doesn't). */
+  let { download, motion = 0 }: { download: DownloadInfo; motion?: number } = $props();
 
   const percent = $derived(
     download.totalBytes > 0 ? Math.min(100, (download.doneBytes / download.totalBytes) * 100) : 0,
@@ -75,7 +79,12 @@
   }
 </script>
 
-<li class="row" data-status={download.status}>
+<li class="row" data-status={download.status} transition:slide={{ duration: motion }}>
+  {#if isAndroid()}
+    <span class="lead" aria-hidden="true">
+      <Icon name={download.status === "completed" ? "download_done" : download.status === "failed" ? "error" : "description"} />
+    </span>
+  {/if}
   <div class="main">
     <div class="top">
       <strong class="name" {title}>{title}</strong>
@@ -132,13 +141,58 @@
         Show in folder
       </button>
     {/if}
+    {#if isAndroid()}
+      <button
+        class="icon"
+        onclick={remove}
+        disabled={download.status === "exporting"}
+        aria-label={download.status === "completed" ? `Clear ${title}` : `Remove ${title}`}
+        title={download.status === "completed" ? "Clear" : "Remove"}
+      >
+        <Icon name={download.status === "completed" ? "close" : "delete"} />
+      </button>
+    {:else}
     <button class="quiet danger" onclick={remove} disabled={download.status === "exporting"}>
       {download.status === "completed" ? "Clear" : "Remove"}
     </button>
+    {/if}
   </div>
 </li>
 
 <style>
+  /* ---- Android: an M3 list item, a leading icon in a tonal circle ---- */
+  .lead {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+
+  [data-status="completed"] .lead {
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+
+  [data-status="failed"] .lead {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+  }
+
+  :global(.m3) .row {
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom-color: var(--md-sys-color-outline-variant);
+  }
+
+  :global(.m3) .via[data-kind="relay"] {
+    background: color-mix(in srgb, var(--md-sys-color-tertiary) 16%, transparent);
+  }
+
+  /* ---- Everywhere ---- */
   .row {
     display: flex;
     gap: 1.25rem;
@@ -238,6 +292,17 @@
       flex-direction: column;
       align-items: stretch;
       gap: 0.6rem;
+    }
+
+    :global(.m3) .row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: 16px;
+      row-gap: 8px;
+    }
+
+    :global(.m3) .row .actions {
+      grid-column: 2;
     }
 
     .info {

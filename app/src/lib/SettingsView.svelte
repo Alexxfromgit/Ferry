@@ -442,6 +442,86 @@
 </div>
 
 <style>
+  /* ---- Android: M3 settings ---- */
+  /* Sections: a small primary-coloured title over a card of rows. */
+  :global(.m3) .card {
+    padding: 16px;
+    border-radius: var(--md-shape-l);
+  }
+
+  :global(.m3) .card h2 {
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--md-sys-color-primary);
+    margin-bottom: 12px;
+  }
+
+  :global(.m3) .about-text h2 {
+    font-size: var(--t-lg);
+    font-weight: 500;
+    color: var(--md-sys-color-on-surface);
+  }
+
+  /* On/off rows: the words lead, the switch trails, as in Android's own Settings. */
+  :global(.m3) .check {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 8px 0;
+  }
+
+  :global(.m3) .check input {
+    margin-top: 0;
+  }
+
+  :global(.m3) .radio {
+    gap: 16px;
+    padding: 4px 0;
+  }
+
+  :global(.m3) .radio input {
+    margin-top: 0.15rem;
+  }
+
+  :global(.m3) .path {
+    background: var(--md-sys-color-surface-container-highest);
+    border: none;
+    border-radius: var(--md-shape-s);
+  }
+
+  :global(.m3) .guide,
+  :global(.m3) .reset-dialog {
+    padding: 24px;
+    border: none;
+    border-radius: var(--md-shape-xl);
+    background: var(--md-sys-color-surface-container-high);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: var(--md-elev-3);
+  }
+
+  :global(.m3) .guide h2,
+  :global(.m3) .reset-dialog h2 {
+    font-size: 1.5rem;
+    font-weight: 400;
+    margin-bottom: 16px;
+  }
+
+  :global(.m3) .guide h3 {
+    color: var(--md-sys-color-primary);
+  }
+
+  :global(.m3) .guide .cmd {
+    background: var(--md-sys-color-surface-container-highest);
+  }
+
+  :global(.m3) .restart {
+    color: var(--md-sys-color-error);
+  }
+
+  /* ---- Everywhere ---- */
   h1 {
     margin-bottom: 1.75rem;
   }

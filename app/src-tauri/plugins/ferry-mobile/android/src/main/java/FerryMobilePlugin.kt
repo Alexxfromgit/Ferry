@@ -13,8 +13,10 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.view.HapticFeedbackConstants
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
+import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResult
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -73,6 +75,17 @@ class StageArgs {
 }
 
 @InvokeArg
+class HapticArgs {
+    /** "tick", "confirm" or "reject". */
+    lateinit var kind: String
+}
+
+@InvokeArg
+class BackArgs {
+    var enabled: Boolean = false
+}
+
+@InvokeArg
 class TextArgs {
     lateinit var text: String
     var title: String? = null
@@ -93,6 +106,7 @@ class FerryMobilePlugin(private val activity: Activity) : Plugin(activity) {
     private var events: Channel? = null
     /** Files shared to Ferry before Rust started listening. */
     private val pendingShared = mutableListOf<List<String>>()
+    private val back by lazy { BackBridge(activity as ComponentActivity, ::emit) }
 
     override fun load(webView: WebView) {
         super.load(webView)
@@ -146,6 +160,31 @@ class FerryMobilePlugin(private val activity: Activity) : Plugin(activity) {
             pendingShared.toList().also { pendingShared.clear() }
         }
         pending.forEach(::emitShared)
+        invoke.resolve()
+    }
+
+    /** Touch feedback for the page's actions, as the system plays it for its own controls (so
+     *  it follows the phone's touch-feedback setting). */
+    @Command
+    fun haptic(invoke: Invoke) {
+        val kind = invoke.parseArgs(HapticArgs::class.java).kind
+        val constant = when (kind) {
+            "confirm" ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+                else HapticFeedbackConstants.VIRTUAL_KEY
+            "reject" ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT
+                else HapticFeedbackConstants.LONG_PRESS
+            else -> HapticFeedbackConstants.CLOCK_TICK
+        }
+        activity.runOnUiThread { activity.window.decorView.performHapticFeedback(constant) }
+        invoke.resolve()
+    }
+
+    /** Whether Back goes to the page (something in it is open) or to the activity. */
+    @Command
+    fun setBackEnabled(invoke: Invoke) {
+        back.setEnabled(invoke.parseArgs(BackArgs::class.java).enabled)
         invoke.resolve()
     }
 

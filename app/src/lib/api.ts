@@ -56,6 +56,8 @@ export const api = {
   takeIncoming: () => invoke<string[][]>("take_incoming"),
   shareItems: (uris: string[]) => invoke<ShareInfo>("share_items", { uris }),
   shareLink: (id: string) => invoke<void>("share_link", { id }),
+  // Android only: Back goes to Ferry while something in it is open (see back.svelte.ts).
+  setBackEnabled: (enabled: boolean) => invoke<void>("set_back_enabled", { enabled }),
   // Windows tray panel: pinned, it stays open when focus moves away; held, a dialog is up.
   setPanelPinned: (pinned: boolean) => invoke<void>("set_panel_pinned", { pinned }),
   panelHold: (held: boolean) => invoke<void>("panel_hold", { held }),

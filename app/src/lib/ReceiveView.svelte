@@ -10,6 +10,7 @@
     app,
     checkLink,
     clearPreview,
+    isAndroid,
     isMobile,
     openTicket,
     receive,
@@ -17,6 +18,10 @@
     startDownload,
   } from "./store.svelte";
   import DownloadRow from "./DownloadRow.svelte";
+  import { slide } from "svelte/transition";
+  import { onBack } from "./back.svelte";
+  import { motion } from "./motion";
+  import Icon from "./m3/Icon.svelte";
 
   let settingsDir = $state("");
 
@@ -88,6 +93,16 @@
   }
 
   const shown = $derived(receive.preview ? receive.preview.files.slice(0, 8) : []);
+
+  /** Android: what's open below the link (a preview, a password prompt, a problem) closes with
+   *  Back, the card following the gesture. */
+  let card = $state<HTMLElement | null>(null);
+  const cardOpen = $derived(!!(receive.preview || receive.lockedLink || receive.problem));
+  $effect(() => {
+    if (cardOpen && isAndroid()) return onBack(clearPreview, () => card);
+  });
+
+  const listMotion = $derived(isAndroid() ? motion(300) : 0);
 </script>
 
 <section class="intake" aria-label="Open a ticket">
@@ -100,6 +115,7 @@
 
   {#if isMobile()}
     <button class="primary scan" onclick={scanQr} disabled={scanning || receive.checking}>
+      {#if isAndroid()}<Icon name="qr_code_scanner" />{/if}
       {scanning ? "Opening camera…" : "Scan QR code"}
     </button>
   {/if}
@@ -112,6 +128,7 @@
     }}
   >
     <label class="sr" for="link">Ferry link</label>
+    {#if isAndroid()}<span class="field-icon"><Icon name="link" /></span>{/if}
     <input
       id="link"
       type="text"
@@ -124,14 +141,21 @@
     <button class:primary={!receive.preview} type="submit" disabled={receive.checking || !receive.link.trim()}>
       Check link
     </button>
-    <button type="button" onclick={openTicketFile} disabled={receive.checking || receive.openingTicket}>
+    <button
+      type="button"
+      class:quiet={isAndroid()}
+      onclick={openTicketFile}
+      disabled={receive.checking || receive.openingTicket}
+    >
+      {#if isAndroid()}<Icon name="folder_open" size={18} />{/if}
       Open ticket file
     </button>
   </form>
 
   {#if receive.lockedLink}
     {#key receive.lockedLink}
-      <form class="unlock glass" onsubmit={unlock}>
+      <form class="unlock glass" onsubmit={unlock} bind:this={card}>
+        {#if isAndroid()}<span class="card-icon"><Icon name="lock" /></span>{/if}
         <label for="share-password">This share is protected. Enter the password the sender gave you.</label>
         <div class="paste">
           <input id="share-password" name="password" type="password" autocomplete="off" bind:this={passwordInput} required />
@@ -147,7 +171,7 @@
   {:else if receive.openingTicket}
     <p class="muted status" aria-live="polite">Opening ticket…</p>
   {:else if receive.problem}
-    <div class="problem glass" role="alert">
+    <div class="problem glass" role="alert" bind:this={card}>
       <p><strong>{receive.problem.title}</strong></p>
       <p class="muted">{receive.problem.detail}</p>
     </div>
@@ -155,7 +179,7 @@
 
   {#if receive.preview}
     {@const preview = receive.preview}
-    <div class="preview glass">
+    <div class="preview glass" bind:this={card} transition:slide={{ duration: listMotion }}>
       <header>
         <h2>{preview.name}</h2>
         <span>{bytes(preview.totalSize)}</span>
@@ -200,13 +224,103 @@
   {:else}
     <ul class="downloads glass">
       {#each app.downloads as d (d.id)}
-        <DownloadRow download={d} />
+        <DownloadRow download={d} motion={listMotion} />
       {/each}
     </ul>
   {/if}
 </section>
 
 <style>
+  /* ---- Android ---- */
+  :global(.m3) .scan {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-height: 56px;
+    margin-bottom: 16px;
+    border-radius: var(--md-shape-l);
+    background: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+    font-size: 1rem;
+  }
+
+  :global(.m3) .scan:hover:not(:disabled) {
+    background-color: var(--md-sys-color-primary-container);
+  }
+
+  :global(.m3) .paste {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* The link field takes the row, its icon inside; the buttons share the row below. */
+  :global(.m3) .paste input {
+    flex-basis: 100%;
+  }
+
+  :global(.m3) #link {
+    padding-left: 52px;
+  }
+
+  .field-icon {
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    color: var(--md-sys-color-on-surface-variant);
+    pointer-events: none;
+  }
+
+  :global(.m3) .unlock,
+  :global(.m3) .problem,
+  :global(.m3) .preview {
+    border: none;
+    border-radius: var(--md-shape-l);
+    padding: 16px;
+  }
+
+  :global(.m3) .unlock {
+    background: var(--md-sys-color-surface-container);
+  }
+
+  .card-icon {
+    color: var(--md-sys-color-primary);
+  }
+
+  :global(.m3) .problem {
+    background: var(--md-sys-color-error-container);
+    color: var(--md-sys-color-on-error-container);
+    box-shadow: none;
+  }
+
+  :global(.m3) .problem .muted {
+    color: inherit;
+    opacity: 0.85;
+  }
+
+  /* The preview: an elevated card, the one thing on the screen to act on. */
+  :global(.m3) .preview {
+    background: var(--md-sys-color-surface-container-high);
+    box-shadow: var(--md-elev-1);
+  }
+
+  :global(.m3) .preview .go {
+    flex-wrap: wrap;
+    margin-top: 12px;
+  }
+
+  :global(.m3) .preview .conn {
+    flex-basis: 100%;
+    margin: 4px 0 0;
+  }
+
+  :global(.m3) .downloads {
+    padding: 4px 16px;
+    border-radius: var(--md-shape-l);
+  }
+
+  /* ---- Everywhere ---- */
   .intake {
     max-width: 740px;
     margin-bottom: 2.75rem;

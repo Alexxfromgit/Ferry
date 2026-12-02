@@ -21,9 +21,12 @@ class MainActivity : TauriActivity() {
       navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
     )
     super.onCreate(savedInstanceState)
-    // Back sends Ferry to the background instead of finishing the activity. Ferry has one screen
-    // and no back stack, downloads keep running, and the Tauri runtime aborts the process when
-    // its activity is destroyed. Registered after the plugins' callbacks, so it takes precedence.
+    // Back at Ferry's root sends it to the background instead of finishing the activity:
+    // downloads keep running, and the Tauri runtime aborts the process when its activity is
+    // destroyed. That holds on Android 12+ too: leaving Back to the system there (for its
+    // back-to-home animation) was tried, and the process ended. Registered after the plugins'
+    // own callbacks, so it takes precedence over them; while something in the page is open,
+    // the ferry-mobile plugin's callback, added later, comes first (see BackBridge).
     onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
       override fun handleOnBackPressed() {
         moveTaskToBack(true)
