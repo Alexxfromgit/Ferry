@@ -243,6 +243,23 @@ jobs:
           retention-days: 7
           compression-level: 0
           overwrite: true
+      # The same Windows app, packed for the Microsoft Store (publish-msstore sends it there). A
+      # failure here shows in publish-msstore rather than holding back the GitHub release.
+      - name: Package for the Microsoft Store
+        id: msix
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/msix.ps1 -Arch $env:PLATFORM.Split('-')[1] -Version $env:TAG.Substring(1)
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows' && steps.msix.outcome == 'success'
+        with:
+          name: msix-${{ matrix.platform }}
+          path: target/msix/packages/*.msix
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
 
   # The iPhone app goes to TestFlight (and from there to the App Store), not on the GitHub
   # release. It waits for the App Store Connect key in apple-release; see docs/RELEASING.md.
@@ -359,6 +376,87 @@ jobs:
           fi
           gh release upload "$TAG" ./* --clobber --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --draft=false --repo "$GITHUB_REPOSITORY"
+
+  # The Microsoft Store build: both Windows packages in one bundle, sent to Partner Center, which
+  # signs it. MSSTORE_SUBMISSION (in microsoft-store) says what happens to it: unset, it's only
+  # kept as the msix-store artifact for a manual upload; `draft` adds it to a draft submission;
+  # `submit` also sends that for certification. See docs/RELEASING.md.
+  publish-msstore:
+    name: Publish Windows (Microsoft Store)
+    needs: [prepare, verify, build, publish]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' && needs.verify.result == 'success' &&
+          needs.publish.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: microsoft-store
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      SUBMISSION: ${{ vars.MSSTORE_SUBMISSION }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: msix-windows-*
+          path: target/msix/packages
+          merge-multiple: true
+      - name: Bundle the packages
+        shell: pwsh
+        run: |
+          foreach ($arch in 'x64', 'arm64') {
+            if (-not (Test-Path "target/msix/packages/Ferry-$env:VERSION-windows-$arch.msix")) {
+              throw "The $arch package is missing: see the Package for the Microsoft Store step of its Installers job."
+            }
+          }
+          ./scripts/msix.ps1 -Bundle -Version $env:VERSION
+      - uses: actions/upload-artifact@v7
+        with:
+          name: msix-store
+          path: target/msix/*.msixupload
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+          overwrite: true
+      - name: Check the Partner Center configuration
+        id: config
+        shell: pwsh
+        env:
+          HAS_CREDENTIALS: ${{ secrets.MSSTORE_CLIENT_SECRET != '' && secrets.MSSTORE_CLIENT_ID != '' && secrets.MSSTORE_TENANT_ID != '' && secrets.MSSTORE_SELLER_ID != '' && vars.MSSTORE_PRODUCT_ID != '' }}
+        run: |
+          if ($env:SUBMISSION -notin 'draft', 'submit') {
+            if ($env:SUBMISSION) { throw "MSSTORE_SUBMISSION is '$env:SUBMISSION': use draft or submit, or leave it unset." }
+            Write-Output "::notice::The Store bundle is in the msix-store artifact for a manual upload. Set MSSTORE_SUBMISSION to draft or submit to upload it. See docs/RELEASING.md."
+            "upload=false" >> $env:GITHUB_OUTPUT
+          } elseif ($env:HAS_CREDENTIALS -ne 'true') {
+            throw 'Set the MSSTORE_TENANT_ID, MSSTORE_CLIENT_ID, MSSTORE_CLIENT_SECRET and MSSTORE_SELLER_ID secrets and the MSSTORE_PRODUCT_ID variable. See docs/RELEASING.md.'
+          } else {
+            "upload=true" >> $env:GITHUB_OUTPUT
+          }
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        if: steps.config.outputs.upload == 'true'
+      - name: Upload to Partner Center
+        if: steps.config.outputs.upload == 'true'
+        shell: pwsh
+        env:
+          TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+          CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          PRODUCT_ID: ${{ vars.MSSTORE_PRODUCT_ID }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID `
+            --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+          # Replaces any pending draft with one made from the last published submission, plus this
+          # bundle; --noCommit leaves it there for review in Partner Center.
+          $commit = if ($env:SUBMISSION -eq 'draft') { @('--noCommit') } else { @() }
+          msstore publish target/msix --inputFile "target/msix/Ferry-$env:VERSION-windows.msixupload" `
+            --appId $env:PRODUCT_ID @commit
 
   # Android starts once the Direct signing certificate is configured; see docs/RELEASING.md.
   # Job conditions can't read environment variables, so this job reads it for them.

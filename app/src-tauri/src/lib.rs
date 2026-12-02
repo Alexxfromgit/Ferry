@@ -15,6 +15,8 @@ mod ios_updates;
 mod mobile_receive;
 #[cfg(mobile)]
 mod mobile_send;
+#[cfg(windows)]
+mod msix;
 #[cfg(desktop)]
 mod panel;
 mod phone;
@@ -1018,9 +1020,13 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // Register ferry:// for this executable (installers do this too; needed for dev builds
-    // and AppImages).
+    // and AppImages). The Store package declares it in its manifest instead.
+    #[cfg(windows)]
+    let register_links = !msix::packaged();
+    #[cfg(target_os = "linux")]
+    let register_links = true;
     #[cfg(any(windows, target_os = "linux"))]
-    if let Err(e) = app.deep_link().register_all() {
+    if register_links && let Err(e) = app.deep_link().register_all() {
         tracing::warn!("could not register ferry:// links: {e}");
     }
     let handle = app.handle().clone();

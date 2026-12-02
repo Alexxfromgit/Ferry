@@ -13,7 +13,8 @@ It uploads SHA-256 checksums, GitHub build attestations, and a Tauri update feed
 packages for Windows MSI and NSIS and Linux AppImage (x64 and ARM64 each), and both Macs.
 Once the [Android setup](#android) is done, the same run also publishes the Android app; once
 the [Apple setup](#apple-iphone-and-mac) is done, it signs and notarizes the Mac installers and
-uploads the iPhone app to TestFlight.
+uploads the iPhone app to TestFlight. The Windows builds are also packed for the
+[Microsoft Store](#microsoft-store-windows).
 
 ## Configure automation
 
@@ -382,3 +383,84 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   answers. Reviewers can only try receiving with a sender online: keep a share running during
   review and put its link in the review notes.
 
+## Microsoft Store (Windows)
+
+| | Microsoft Store | GitHub release |
+| --- | --- | --- |
+| Ships as | One `.msixbundle` (x64 and ARM64), sent as an `.msixupload` | MSI and NSIS installers |
+| Signed by | Microsoft, when the Store accepts the package | Not signed |
+| Updates | The Microsoft Store | Ferry's own updater |
+
+Tauri doesn't build MSIX, so `scripts/msix.ps1` packs the same app the installers hold
+(`target/release/ferry-desktop.exe`, as `Ferry.exe`) with
+`app/src-tauri/windows/msix/AppxManifest.xml`: the Partner Center identity (product
+**Ferry: Private File Transfer**, Store ID `9NJCVQ2RPHTT`), `ferry://` links and `.ferry` files
+(which the installers put in the registry; a packaged app's registry writes stay private to
+it) and an inbound UDP firewall rule for direct transfers. In the package, Ferry finds its
+package identity (`src/msix.rs`): Settings says the Store keeps it up to date, and it doesn't
+register links itself. Its data folders are redirected into the package's own storage, kept
+apart from an installer copy's, and removed when the app is uninstalled.
+
+### Configure Partner Center and GitHub
+
+1. In Partner Center, **Apps and games → New product → MSIX or PWA app** reserves the name;
+   **Product management → Product identity** gives the identity, publisher and publisher
+   display name in the manifest. Change the manifest if they ever change.
+2. For uploads from CI: **Account settings → Tenants** needs a Microsoft Entra tenant (a
+   personal Microsoft account can't be associated: create a user with the **Global
+   Administrator** role in the tenant and associate the tenant as that user). Then, under
+   **User management → Microsoft Entra applications**, create an application with the
+   **Manager** role (any HTTPS reply URL) and add a key. The key lasts at most two years:
+   replace `MSSTORE_CLIENT_SECRET` before it expires.
+3. Create an environment named `microsoft-store` under **Settings → Environments**:
+
+| Kind | Name | Value |
+| --- | --- | --- |
+| Secret | `MSSTORE_TENANT_ID` | The application's tenant ID |
+| Secret | `MSSTORE_CLIENT_ID` | Its client ID |
+| Secret | `MSSTORE_CLIENT_SECRET` | Its key |
+| Secret | `MSSTORE_SELLER_ID` | **Account settings → Legal info → Developer → Seller ID** |
+| Variable | `MSSTORE_PRODUCT_ID` | The Store ID, `9NJCVQ2RPHTT` |
+| Variable | `MSSTORE_SUBMISSION` | Unset, `draft` or `submit`; see below |
+
+### What a release does
+
+Each `Installers (windows-…)` job also packs its app as `Ferry-<version>-windows-<arch>.msix`. **Publish Windows (Microsoft Store)** bundles both into
+`Ferry-<version>-windows.msixupload`, keeps it as the run's `msix-store` artifact and, depending
+on `MSSTORE_SUBMISSION`:
+
+- **unset**: does nothing more; upload the artifact by hand in Partner Center;
+- **`draft`**: replaces the pending submission with a copy of the last published one holding
+  this bundle, and leaves it as a draft to review and submit in Partner Center;
+- **`submit`**: does the same and submits it for certification.
+
+The Store versions are `<version>.0` (MSIX takes four parts, and the Store needs the last one
+to be 0), so every release is newer than the last. CI can only update an app that has a
+published submission: keep `MSSTORE_SUBMISSION` unset until the first one is through.
+
+### The first submission
+
+Make it by hand from a release's `msix-store` artifact (or a local bundle, below): pricing
+(free), markets, properties, age ratings, the listing (description, at least one screenshot,
+1366×768 or larger, and a privacy policy URL) and, under **Packages**, the `.msixupload`.
+Partner Center asks why the app needs `runFullTrust`, a restricted capability; for example: *"A
+desktop app built with Tauri. It runs its own networking to send and receive files directly
+between devices, and reads and writes the files the user chooses."* In **Notes for
+certification**, say that receiving needs a sender online and give the link of a running share.
+
+### Try the package locally
+
+With Developer Mode on (**Settings → System → For developers**) and the Windows SDK installed
+(`winget install Microsoft.WindowsSDK.10.0.26100`):
+
+```powershell
+./build.ps1                      # target/release/ferry-desktop.exe
+pwsh scripts/msix.ps1 -Install   # target/msix/packages/Ferry-<version>-windows-x64.msix, then registers it
+pwsh scripts/msix.ps1 -Bundle    # target/msix/Ferry-<version>-windows.msixupload
+```
+
+`-Install` registers the unpacked layout for your user, unsigned, as the Store-installed app
+would run: Ferry appears in the Start menu, opens `ferry://` links and `.ferry` files, and its
+Settings say the Store keeps it up to date. Remove it under **Settings → Apps**. An
+installer copy of Ferry and the packaged one share the single-instance lock, so quit one before
+starting the other.

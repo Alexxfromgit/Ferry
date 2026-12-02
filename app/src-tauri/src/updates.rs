@@ -18,6 +18,8 @@ pub struct PendingUpdate(tokio::sync::Mutex<()>);
 enum UpdateSupport {
     Available,
     PackageManager,
+    /// The Microsoft Store installs updates (the MSIX build).
+    MicrosoftStore,
     Unavailable,
 }
 
@@ -33,6 +35,10 @@ pub struct UpdateInfo {
 fn support(app: &AppHandle) -> UpdateSupport {
     use tauri::utils::config::BundleType;
 
+    #[cfg(windows)]
+    if crate::msix::packaged() {
+        return UpdateSupport::MicrosoftStore;
+    }
     if matches!(bundle_type(), Some(BundleType::Deb | BundleType::Rpm)) {
         return UpdateSupport::PackageManager;
     }

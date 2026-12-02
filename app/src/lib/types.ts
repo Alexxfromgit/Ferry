@@ -139,8 +139,9 @@ export type SaveState =
 export interface UpdateInfo {
   version: string;
   /** `store`: Google Play delivers updates (Android Play build); `appStore`: the App Store does
-   *  (iPhone), with nothing for Ferry to check. */
-  support: "available" | "store" | "packageManager" | "unavailable" | "appStore";
+   *  (iPhone) and `microsoftStore` the Microsoft Store (Windows MSIX build), with nothing for
+   *  Ferry to check. */
+  support: "available" | "store" | "packageManager" | "unavailable" | "appStore" | "microsoftStore";
   autoCheck: boolean;
   readyVersion: string | null;
 }
