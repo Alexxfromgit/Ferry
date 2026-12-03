@@ -257,6 +257,13 @@ struct Inner {
     links_wake: Arc<tokio::sync::Notify>,
     /// Shutting down: the link worker sends what removals it can, then stops.
     links_closing: AtomicBool,
+    /// A new identity waits for the next start: short links stay off until then, and codes of
+    /// the old identity are no longer queued for removal, since the new key can't sign it.
+    identity_reset: AtomicBool,
+    /// While a reset of the identity runs: whether short links should be on if it fails.
+    /// Short-link changes made meanwhile are kept here instead of applied (see
+    /// [`Node::set_short_links`]), so they can't turn short links back on mid-reset.
+    reset_running: Mutex<Option<bool>>,
     /// The link worker, while it runs.
     link_worker: Mutex<Option<AbortOnDropHandle<()>>>,
     /// Devices can be found without addresses in links (see [`Config::address_book`]).
@@ -518,6 +525,8 @@ impl Node {
                 link_state: Mutex::default(),
                 links_wake: Arc::default(),
                 links_closing: AtomicBool::new(false),
+                identity_reset: AtomicBool::new(false),
+                reset_running: Mutex::new(None),
                 link_worker: Mutex::new(None),
                 has_address_book: config.address_book.is_some(),
                 _background: background,
@@ -633,6 +642,105 @@ impl Node {
     #[cfg(windows)]
     pub async fn flush_store(&self) -> anyhow::Result<()> {
         self.inner.store.sync_db().await?;
+        Ok(())
+    }
+
+    /// Give this device a new identity, used from the next start.
+    ///
+    /// Every link, short link and ticket file handed out before stops working; the shares stay
+    /// and get new links. The short links are taken off the service first, while the old key
+    /// can still sign their removal (best effort, for a few seconds). Removals left over can't
+    /// be signed with the new key, so they are dropped: their links lead to a device id that no
+    /// longer exists and run out on the service by themselves. The running node keeps its old
+    /// identity, with short links off, until it is restarted. Only one reset runs at a time.
+    pub async fn reset_identity(&self) -> anyhow::Result<()> {
+        use std::sync::atomic::Ordering;
+        /// Marks the reset as over however it ends.
+        struct Running<'a>(&'a Mutex<Option<bool>>);
+        impl Drop for Running<'_> {
+            fn drop(&mut self) {
+                *self.0.lock().unwrap() = None;
+            }
+        }
+        // A second reset before the restart: the key on disk is already new.
+        let was_reset;
+        let _running = {
+            let mut running = self.inner.reset_running.lock().unwrap();
+            anyhow::ensure!(running.is_none(), "the device ID is already being reset");
+            *running = Some(!self.inner.links_off.load(Ordering::SeqCst));
+            was_reset = self.inner.identity_reset.load(Ordering::SeqCst);
+            self.apply_short_links(false);
+            Running(&self.inner.reset_running)
+        };
+        self.stop_link_worker().await;
+        self.inner.identity_reset.store(true, Ordering::SeqCst);
+        let (removals, withdrawn) = {
+            let mut registry = self.inner.registry.lock().unwrap();
+            let saved = (
+                std::mem::take(&mut registry.link_removals),
+                registry.links_withdrawn,
+            );
+            // Nothing of the new identity is on the service yet.
+            registry.links_withdrawn = true;
+            saved
+        };
+        if let Err(e) = self.write_new_identity() {
+            // After an earlier reset, the next start uses that new key whatever happens here:
+            // the old identity's links stay off.
+            if was_reset {
+                return Err(e);
+            }
+            // The old identity stays, so put its short links back as they were.
+            {
+                let mut registry = self.inner.registry.lock().unwrap();
+                for code in removals {
+                    if !registry.link_removals.contains(&code) {
+                        registry.link_removals.push(code);
+                    }
+                }
+                registry.links_withdrawn = withdrawn;
+            }
+            self.persist();
+            // Under the lock, so a change of setting can't slip in between.
+            let mut running = self.inner.reset_running.lock().unwrap();
+            self.inner.identity_reset.store(false, Ordering::SeqCst);
+            self.inner.links_closing.store(false, Ordering::SeqCst);
+            // As they were, or as set while the reset ran.
+            self.apply_short_links(running.take().unwrap_or(false));
+            self.start_link_worker();
+            drop(running);
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    /// The steps of [`Self::reset_identity`] that can fail. The secret key is replaced last, so
+    /// a failure before it leaves the old identity in place.
+    fn write_new_identity(&self) -> anyhow::Result<()> {
+        self.try_persist()?;
+        let data_dir = self
+            .inner
+            .registry_path
+            .parent()
+            .context("the registry has no folder")?;
+        // The local-network key is made again when it is next needed. It is kept in memory
+        // until the new secret key is written, and put back if that fails.
+        let lan_path = data_dir.join("lan.key");
+        let lan_key = match std::fs::read(&lan_path) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e).context("reading the local network key"),
+        };
+        if lan_key.is_some() {
+            std::fs::remove_file(&lan_path).context("removing the local network key")?;
+        }
+        if let Err(e) = identity::regenerate_secret(&data_dir.join("secret.key")) {
+            if let Some(bytes) = lan_key {
+                util::write_atomic_private(&lan_path, &bytes)
+                    .context("putting the local network key back")?;
+            }
+            return Err(e);
+        }
         Ok(())
     }
 

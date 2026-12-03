@@ -282,17 +282,33 @@
         {/if}
 
         <div class="actions">
-          {#if isMobile()}
-            <!-- Phones pass the link on through the share sheet; ticket files are a desktop thing. -->
-            <button class="t-main" onclick={() => sendLink(share)}>Share link</button>
-            <button class="t-line" onclick={() => copyLink(share)}>Copy link</button>
-          {:else}
-            <button class="t-main" onclick={() => copyLink(share)}>Copy link</button>
-            <button class="t-line" onclick={() => void saveFile()} disabled={saving}>Save ticket file</button>
-          {/if}
-          <button class="t-line" onclick={() => passwordDialog?.showModal()} disabled={saving}>
-            {share.locked ? "Change password" : "Require a password"}
-          </button>
+          <span class="main-actions">
+            {#if isMobile()}
+              <!-- Phones pass the link on through the share sheet; ticket files are a desktop thing. -->
+              <button class="t-main" onclick={() => sendLink(share)}>Share link</button>
+              <button class="t-line" onclick={() => copyLink(share)}>Copy link</button>
+            {:else}
+              <button class="t-main" onclick={() => copyLink(share)}>Copy link</button>
+              <button class="t-line" onclick={() => void saveFile()} disabled={saving} title="Save a .ferry ticket file">
+                Save ticket
+              </button>
+            {/if}
+            <button
+              class="t-line"
+              onclick={() => passwordDialog?.showModal()}
+              disabled={saving}
+              aria-label={share.locked ? "Change password" : "Require a password"}
+              title={share.locked ? "Change password" : "Require a password"}
+            >
+              {#if share.locked}
+                <svg class="lock" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+                  <rect x="3" y="7" width="10" height="7.5" rx="1.6" fill="currentColor" />
+                  <path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2" fill="none" stroke="currentColor" stroke-width="1.6" />
+                </svg>
+              {/if}
+              Password
+            </button>
+          </span>
           <span class="end">
             <ShareSwitch on={!paused} label="Sharing {share.name}" onchange={(on) => setSharing(share, on)} />
             <button class="t-text" onclick={() => removeShare(share)}>Remove</button>
@@ -770,17 +786,41 @@
     max-width: 62ch;
   }
 
+  /* The ticket's own buttons on one row when it fits; the switch and Remove move under them when
+     narrow. */
   .actions {
     position: relative;
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.5rem;
+  }
+
+  .main-actions {
+    display: flex;
+    /* On narrow phones, and with large text, Password goes to a second row rather than being
+       cut off by the card. */
+    flex-wrap: wrap;
+    gap: 0.4rem;
   }
 
   /* Buttons printed on paper. */
   .actions button {
     border-radius: 9px;
     backdrop-filter: none;
+  }
+
+  .main-actions button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.42rem 0.75rem;
+    font-size: var(--t-sm);
+    white-space: nowrap;
+  }
+
+  .lock {
+    flex: none;
   }
 
   .t-main {

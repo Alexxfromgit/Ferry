@@ -62,7 +62,10 @@ export const api = {
   hidePanel: () => invoke<void>("hide_panel"),
   openProjectPage: () => invoke<void>("open_project_page"),
   openLicense: () => invoke<void>("open_license"),
+  openRelayGuide: () => invoke<void>("open_relay_guide"),
   openThirdPartyNotices: () => invoke<void>("open_third_party_notices"),
+  /** Developer option: a new device key. Returns true when Ferry is restarting to use it. */
+  resetDeviceId: () => invoke<boolean>("reset_device_id"),
 };
 
 /** Errors from commands arrive as plain strings. */

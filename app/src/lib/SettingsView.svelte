@@ -5,7 +5,7 @@
   import { writeText } from "@tauri-apps/plugin-clipboard-manager";
   import { open } from "./dialogs";
   import { api, message } from "./api";
-  import { app, isMobile, isPanelStyle, toast } from "./store.svelte";
+  import { app, isMobile, isPanelStyle, setDeveloper, toast } from "./store.svelte";
   import {
     canUpdate as updatable,
     checkForUpdates,
@@ -83,6 +83,45 @@
       await open();
     } catch (err) {
       toast(message(err), true);
+    }
+  }
+
+  /** Taps on the version badge: seven turn the developer options on, as on Android. */
+  const UNLOCK_TAPS = 7;
+  let versionTaps = 0;
+  function tapVersion() {
+    if (app.developer) return;
+    versionTaps += 1;
+    if (versionTaps >= UNLOCK_TAPS) {
+      versionTaps = 0;
+      setDeveloper(true);
+      toast("Developer options are on");
+    }
+  }
+
+  let relayGuide = $state<HTMLDialogElement | null>(null);
+  let guideTitle = $state<HTMLHeadingElement | null>(null);
+
+  /** Opens at the top: focus goes to the title, not the buttons at the bottom. */
+  function openRelayGuide() {
+    relayGuide?.showModal();
+    guideTitle?.focus();
+    relayGuide?.scrollTo(0, 0);
+  }
+  let resetDialog = $state<HTMLDialogElement | null>(null);
+  let resetting = $state(false);
+
+  async function resetDeviceId() {
+    resetting = true;
+    try {
+      const restarting = await api.resetDeviceId();
+      resetDialog?.close();
+      if (restarting) toast("Restarting Ferry with a new device ID…");
+      else app.deviceIdReset = true;
+    } catch (err) {
+      toast(message(err), true);
+    } finally {
+      resetting = false;
     }
   }
 
@@ -171,7 +210,7 @@
         <input type="checkbox" bind:checked={settings.showArtwork} onchange={persist} />
         <span>
           Show artwork
-          <span class="muted hint">The Ferry mascot behind the app. Off by default for a plainer look; turn it on to see her behind every screen.</span>
+          <span class="muted hint">The Ferry mascot behind the app. Off by default for a plainer look.</span>
         </span>
       </label>
     </section>
@@ -180,13 +219,13 @@
       <h2>Connections</h2>
       <p class="muted hint block">
         Ferry connects directly whenever the networks allow it. When they don't, an encrypted relay
-        passes the data along; relays can't read your files.
+        passes the data along.
       </p>
       <fieldset>
         <legend class="sr">Relay servers</legend>
         <label class="radio">
           <input type="radio" name="relay" value="default" bind:group={relayMode} onchange={persist} />
-          <span>Public relays <span class="muted hint">Free relays run by the iroh project. No setup.</span></span>
+          <span>Public relays <span class="muted hint">Free relays run by the iroh project.</span></span>
         </label>
         <label class="radio">
           <input type="radio" name="relay" value="custom" bind:group={relayMode} />
@@ -201,12 +240,15 @@
             }}
           >
             <input type="url" class="code" placeholder="https://relay.example.com" bind:value={relayUrl} />
-            <button type="submit" disabled={!relayUrl.trim()}>Save</button>
+            <div class="relay-buttons">
+              <button type="submit" disabled={!relayUrl.trim()}>Save</button>
+              <button type="button" class="quiet" onclick={openRelayGuide}>How to</button>
+            </div>
           </form>
         {/if}
         <label class="radio">
           <input type="radio" name="relay" value="disabled" bind:group={relayMode} onchange={persist} />
-          <span>No relays <span class="muted hint">Only direct connections. Many people abroad won't reach you.</span></span>
+          <span>No relays <span class="muted hint">Only direct connections.</span></span>
         </label>
       </fieldset>
       <label class="check">
@@ -237,11 +279,9 @@
         <span>
           Short links
           <span class="muted hint">
-            Links like ferry.xenvaultinteractive.com/s/K7X2-QP9A-4MZT, through Ferry's link service. For
-            each share it stores your device ID, the share's code and token, and your relay: whoever
-            runs it could open shares that have no password, like anyone with the link. It never
-            stores files, file names or IP addresses. Off: longer links that work without it, and
-            your existing short links stop working. Needs relays.
+            Short links through Ferry's link service. It never stores your files or IP address, but
+            could open shares that have no password. Turning this off breaks short links you've sent.
+            Needs relays.
           </span>
         </span>
       </label>
@@ -250,23 +290,6 @@
       {/if}
     </section>
 
-    <section class="glass card">
-      <h2>This device</h2>
-      <div class="field">
-        <span class="label">Device ID</span>
-        <div class="value">
-          <span class="code path" title={app.status?.nodeId}>{app.status?.nodeId ?? "…"}</span>
-          <button onclick={copyId} disabled={!app.status}>Copy</button>
-        </div>
-      </div>
-      <p class="muted hint block">
-        Your links contain this ID. It stays the same across restarts, so tickets you already sent
-        keep working.
-      </p>
-      {#if app.status?.relayUrl}
-        <p class="muted hint block">Home relay: <span class="code">{app.status.relayUrl}</span></p>
-      {/if}
-    </section>
   {/if}
   <section class="glass card">
     <h2 id="updates-heading" tabindex="-1">Updates</h2>
@@ -313,10 +336,37 @@
       {/if}
       {#if updates.status}<p class="muted hint">{updates.status}</p>{/if}
     </div>
-    {#if updates.info}
-      <p class="version muted hint">Current version <span class="code">{updates.info.version}</span></p>
-    {/if}
   </section>
+
+  {#if app.developer}
+    <section class="glass card developer" aria-labelledby="developer-heading">
+      <h2 id="developer-heading">Developer</h2>
+      <div class="field">
+        <span class="label">Device ID</span>
+        <div class="value">
+          <span class="code path" title={app.status?.nodeId}>{app.status?.nodeId ?? "…"}</span>
+          <button onclick={copyId} disabled={!app.status}>Copy</button>
+        </div>
+      </div>
+      {#if app.status?.relayUrl}
+        <p class="muted hint relay-line">Home relay: <span class="code">{app.status.relayUrl}</span></p>
+      {/if}
+      <div class="dev-actions">
+        <button onclick={() => resetDialog?.showModal()} disabled={app.deviceIdReset}>New device ID</button>
+        <button class="quiet" onclick={() => setDeveloper(false)}>Hide developer options</button>
+      </div>
+      {#if app.deviceIdReset}
+        <p class="restart" role="status">
+          {#if app.info?.platform === "ios"}
+            Swipe Ferry away in the app switcher, then open it again to use the new device ID.
+          {:else}
+            Force-stop Ferry in the phone's Settings, under Apps, then open it again to use the new
+            device ID.
+          {/if}
+        </p>
+      {/if}
+    </section>
+  {/if}
 
   <section class="glass card about" class:artwork={app.showArtwork} aria-labelledby="about-title">
     {#if app.showArtwork}
@@ -326,23 +376,85 @@
     {/if}
     <div class="about-text">
       <h2 id="about-title">
-        Ferry {#if updates.info}<span class="h-count">{updates.info.version}</span>{/if}
+        Ferry
+        {#if updates.info}
+          <!-- Tapped seven times, it turns on the developer options. -->
+          <button class="h-count version-tap" onclick={tapVersion} aria-label="Version {updates.info.version}">
+            {updates.info.version}
+          </button>
+        {/if}
       </h2>
-      <p class="muted hint">
-        Files go straight from one device to another, end-to-end encrypted.
-      </p>
-      <p class="muted hint legal">
-        Ferry by Oleksandr Rubtsov · github.com/Alexxfromgit/Ferry<br />
-        Copyright © 2026 Oleksandr Rubtsov. Free software under the GPL-3.0-only with additional
-        terms. It comes with no warranty.
-      </p>
-      <div class="links">
-        <button onclick={() => openLink(api.openProjectPage)}>Source code</button>
-        <button class="quiet" onclick={() => openLink(api.openLicense)}>License</button>
-        <button class="quiet" onclick={() => openLink(api.openThirdPartyNotices)}>Third-party notices</button>
-      </div>
+      <p class="muted hint">Files go straight from one device to another, end-to-end encrypted.</p>
+      <p class="byline">Ferry by Oleksandr Rubtsov</p>
+    </div>
+    <div class="links">
+      <button onclick={() => openLink(api.openProjectPage)} title="github.com/Alexxfromgit/Ferry">Source code</button>
+      <button class="quiet" onclick={() => openLink(api.openLicense)}>License</button>
+      <button class="quiet" onclick={() => openLink(api.openThirdPartyNotices)}>Third-party notices</button>
+    </div>
+    <div class="legal">
+      <p class="muted">Free software under the GPL-3.0-only with additional terms. It comes with no warranty.</p>
+      <p class="muted copyright">Copyright © 2026 Oleksandr Rubtsov</p>
     </div>
   </section>
+
+  <!-- A short guide over the page; clicking outside it or Escape closes it. -->
+  <dialog
+    bind:this={relayGuide}
+    class="guide"
+    aria-labelledby="guide-title"
+    onclick={(e) => {
+      // The dialog's own padding is the dialog too: close only for clicks outside its box.
+      if (e.target !== relayGuide || !relayGuide) return;
+      const box = relayGuide.getBoundingClientRect();
+      const inside =
+        e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      if (!inside) relayGuide.close();
+    }}
+  >
+    <h2 id="guide-title" tabindex="-1" bind:this={guideTitle}>Run your own relay</h2>
+    <p class="muted">
+      A relay only passes encrypted data along when devices can't connect directly. Your own
+      gives steady speed without the public relays' limits.
+    </p>
+    <h3>On a small server (VPS)</h3>
+    <ol>
+      <li>Rent a small Linux server; 1 CPU and 512 MB of memory are plenty.</li>
+      <li>Point a domain name at it, for example <span class="code">relay.example.com</span>.</li>
+      <li>
+        Install iroh-relay 1.4, the version Ferry uses:
+        <span class="code cmd">cargo install iroh-relay --version "~1.4" --features server</span>
+      </li>
+      <li>
+        Configure it for your domain with a Let's Encrypt certificate (its README has an example),
+        and start it.
+      </li>
+      <li>Open ports 443 and 80 (TCP) and its address-discovery port (UDP).</li>
+      <li>Enter <span class="code">https://relay.example.com</span> here, Save, and restart Ferry.</li>
+    </ol>
+    <h3>Other options</h3>
+    <ul>
+      <li><strong>A computer at home</strong> with a public IP address: the same steps, with the ports forwarded on your router.</li>
+      <li><strong>A hosted relay</strong> from n0, the company behind iroh, if you'd rather not run a server.</li>
+    </ul>
+    <p class="muted">Works best when both people use it; the sender's relay matters most.</p>
+    <div class="reset-actions">
+      <button class="quiet" type="button" onclick={() => openLink(api.openRelayGuide)}>Full guide</button>
+      <button class="primary" type="button" onclick={() => relayGuide?.close()}>Done</button>
+    </div>
+  </dialog>
+
+  <dialog bind:this={resetDialog} class="reset-dialog" aria-labelledby="reset-title">
+    <h2 id="reset-title">Make a new device ID?</h2>
+    <p class="muted">
+      Every link, short link, QR code and ticket file you've sent stops working, and downloads from
+      you can't resume. Your shares stay, with new links. {app.info?.platform === "ios" ? "Close Ferry and open it again afterwards." : "Ferry restarts."}
+    </p>
+    <div class="reset-actions">
+      <button class="quiet" type="button" onclick={() => resetDialog?.close()}>Cancel</button>
+      <button class="primary" type="button" onclick={resetDeviceId} disabled={resetting}>Make new ID</button>
+    </div>
+  </dialog>
 </div>
 
 <style>
@@ -447,23 +559,36 @@
     accent-color: var(--magenta);
   }
 
+  /* The address gets the full width; its buttons sit underneath. */
   .relay-url {
-    display: flex;
+    display: grid;
     gap: 0.5rem;
     margin-left: 1.6rem;
   }
 
-  .about {
+  .relay-url input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .relay-buttons {
     display: flex;
+    gap: 0.4rem;
+  }
+
+  /* Picture and text side by side; the legal lines span the card underneath. */
+  .about {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 1.1rem;
+    column-gap: 1.1rem;
     overflow: hidden;
   }
 
   /* The mascot fills the card's left side and fades into it. */
   .about.artwork {
     padding: 0 1.2rem 0 0;
-    gap: 0.4rem;
+    column-gap: 0.4rem;
   }
 
   /* A close crop of her: the square scene scaled up, head near the top of the card. */
@@ -492,18 +617,164 @@
   }
 
   .about-text {
+    padding: 0.2rem 0 0.9rem;
+  }
+
+  .about.artwork .about-text {
     padding: 1rem 0;
   }
 
-  .legal {
-    margin-top: 0.5rem;
+  .about-text h2 {
+    display: flex;
+    align-items: baseline;
+    margin-bottom: 0.35rem;
   }
 
+  /* The version reads as the heading's badge, not a button. */
+  .version-tap,
+  .version-tap:hover:not(:disabled) {
+    padding: 0;
+    border: 0;
+    background: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: var(--ink-soft);
+    cursor: default;
+  }
+
+  .byline {
+    margin-top: 0.45rem;
+    font-size: var(--t-sm);
+    font-weight: 650;
+  }
+
+  /* Under the picture and text, across the card, so the three fit on one row. */
   .links {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-bottom: 0.9rem;
+  }
+
+  .links button {
+    padding: 0.35rem 0.55rem;
+    font-size: var(--t-sm);
+    white-space: nowrap;
+  }
+
+  .legal {
+    grid-column: 1 / -1;
+    display: grid;
+    gap: 0.5rem;
+    margin-top: 0.15rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--glass-edge);
+    font-size: var(--t-xs);
+  }
+
+  .about.artwork .links,
+  .about.artwork .legal {
+    margin-left: 1.2rem;
+  }
+
+  .about.artwork .legal {
+    margin-bottom: 1.1rem;
+  }
+
+  .copyright {
+    text-align: center;
+  }
+
+  .relay-line {
+    margin-top: 0.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  .dev-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 0.75rem;
+    margin-top: 0.85rem;
+  }
+
+  /* Translucent, so the settings stay faintly visible behind it. */
+  .guide {
+    width: min(30rem, calc(100% - 1.5rem));
+    max-height: calc(100% - 2rem);
+    overflow-y: auto;
+    padding: 1.1rem 1.2rem;
+    border: 1px solid rgb(255 45 149 / 0.3);
+    border-radius: 14px;
+    background: rgb(22 14 24 / 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--ink);
+    font-size: var(--t-sm);
+    box-shadow: 0 18px 50px rgb(0 0 0 / 0.5);
+  }
+
+  .guide::backdrop {
+    background: rgb(0 0 0 / 0.35);
+  }
+
+  .guide h2 {
+    font-size: var(--t-md);
+    outline: none;
+  }
+
+  .guide h3 {
+    margin: 0.75rem 0 0.3rem;
+    font-size: var(--t-sm);
+    color: var(--magenta);
+  }
+
+  .guide p {
+    margin: 0.4rem 0;
+  }
+
+  .guide ol,
+  .guide ul {
+    margin: 0;
+    padding-left: 1.2rem;
+    display: grid;
+    gap: 0.2rem;
+  }
+
+  .guide .cmd {
+    display: block;
+    margin-top: 0.25rem;
+    padding: 0.3rem 0.5rem;
+    border-radius: 6px;
+    background: rgb(0 0 0 / 0.4);
+    overflow-wrap: anywhere;
+  }
+
+  .guide .reset-actions {
+    margin-top: 0.9rem;
+  }
+
+  .reset-dialog {
+    width: min(27rem, calc(100% - 2rem));
+    padding: 1.4rem;
+    border: 1px solid var(--glass-edge);
+    border-radius: 14px;
+    background: var(--night-2);
+    color: var(--ink);
+  }
+
+  .reset-dialog::backdrop {
+    background: rgb(0 0 0 / 0.65);
+  }
+
+  .reset-dialog p {
+    margin: 0.6rem 0 1.1rem;
+  }
+
+  .reset-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
   }
 
   .restart {
@@ -519,17 +790,26 @@
     margin: 0.7rem 0;
   }
 
-  .version {
-    margin-top: 0.75rem;
+  /* Phones: smaller links, so all three still fit on one row. */
+  @media (max-width: 400px) {
+    .links button {
+      padding: 0.35rem 0.5rem;
+      font-size: var(--t-xs);
+    }
   }
 
   /* Narrow screens: the mascot sits above the text, fading into it downwards. */
   @media (max-width: 600px) {
     .about.artwork {
-      flex-direction: column;
+      grid-template-columns: minmax(0, 1fr);
       align-items: stretch;
       padding: 0 1.2rem 0 1.2rem;
       gap: 0;
+    }
+
+    .about.artwork .links,
+    .about.artwork .legal {
+      margin-left: 0;
     }
 
     .banner {

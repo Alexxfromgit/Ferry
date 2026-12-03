@@ -168,6 +168,27 @@ describe("events", () => {
     else delete (globalThis as { localStorage?: unknown }).localStorage;
   });
 
+  it("remembers developer options until they are hidden", async () => {
+    const saved = new Map<string, string>();
+    const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: (k: string) => saved.get(k) ?? null,
+        setItem: (k: string, v: string) => void saved.set(k, v),
+        removeItem: (k: string) => void saved.delete(k),
+      },
+    });
+    const store = await freshStore();
+    expect(store.app.developer).toBe(false);
+    store.setDeveloper(true);
+    expect((await freshStore()).app.developer).toBe(true);
+    store.setDeveloper(false);
+    expect((await freshStore()).app.developer).toBe(false);
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete (globalThis as { localStorage?: unknown }).localStorage;
+  });
+
   it("reloads everything on resync and refreshes links", async () => {
     const { app } = await freshStore();
     const epoch = app.linkEpoch;

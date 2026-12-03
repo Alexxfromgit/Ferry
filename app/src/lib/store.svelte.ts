@@ -26,6 +26,7 @@ interface Importing {
 }
 
 const LAYOUT_KEY = "ferry.sendView";
+const DEVELOPER_KEY = "ferry.developer";
 
 export const app = $state({
   view: "send" as View,
@@ -39,6 +40,11 @@ export const app = $state({
   /** Why a share couldn't be turned back on (its files changed), by share id. */
   shareProblems: {} as Record<string, string>,
   shareLayout: loadShareLayout(),
+  /** Developer options in Settings, unlocked by tapping the version seven times. */
+  developer: loadDeveloper(),
+  /** A new device ID waits for Ferry to be started again: on iPhones, which can't restart an
+   *  app, and on Android if its restart failed. */
+  deviceIdReset: false,
   downloads: [] as DownloadInfo[],
   importing: null as Importing | null,
   dragging: false,
@@ -89,6 +95,24 @@ export function setShareLayout(layout: ShareLayout) {
   app.shareLayout = layout;
   try {
     globalThis.localStorage?.setItem(LAYOUT_KEY, layout);
+  } catch {
+    // Storage can be unavailable; the choice then lasts until Ferry closes.
+  }
+}
+
+function loadDeveloper(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(DEVELOPER_KEY) === "on";
+  } catch {
+    return false;
+  }
+}
+
+export function setDeveloper(on: boolean) {
+  app.developer = on;
+  try {
+    if (on) globalThis.localStorage?.setItem(DEVELOPER_KEY, "on");
+    else globalThis.localStorage?.removeItem(DEVELOPER_KEY);
   } catch {
     // Storage can be unavailable; the choice then lasts until Ferry closes.
   }

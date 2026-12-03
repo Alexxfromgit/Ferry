@@ -34,3 +34,11 @@ tempfile = "3"
 lto = true
 codegen-units = 1
 strip = true
+
+# Password hashing is slow on purpose, and unoptimised it takes most of a second: enough for a
+# test transfer to finish before a password change can cut it off. Optimise it in debug builds.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
