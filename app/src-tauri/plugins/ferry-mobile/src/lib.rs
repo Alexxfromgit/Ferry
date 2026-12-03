@@ -316,6 +316,13 @@ impl<R: Runtime> FerryMobile<R> {
         self.call::<Ignored>("setChrome", chrome).map(drop)
     }
 
+    /// Start Ferry again in a new process. Android only: iOS doesn't let an app relaunch
+    /// itself. Shut the node down first; the process ends without running Rust's exit code.
+    #[cfg(target_os = "android")]
+    pub fn restart(&self) -> Result<(), String> {
+        self.call::<Ignored>("restart", ()).map(drop)
+    }
+
     /// Start or update the transfer notification (and foreground service), or stop it with
     /// `None`.
     pub fn set_transfer(&self, status: Option<&TransferStatus>) -> Result<(), String> {

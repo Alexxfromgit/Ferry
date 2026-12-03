@@ -603,3 +603,80 @@ async fn a_failed_second_reset_keeps_the_old_short_links_off() {
     );
     sender.shutdown().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn short_links_turned_on_while_the_id_is_reset_stay_off() {
+    use std::sync::atomic::Ordering;
+    let tmp = tempfile::tempdir().unwrap();
+    let mock = MockService::default();
+    let base = mock.start().await;
+    let book = MemoryLookup::new();
+    let sender = node_with(&tmp.path().join("sender"), Some(&base), &book).await;
+    let share = sender
+        .create_share(vec![sample(tmp.path(), "a.txt")])
+        .await
+        .unwrap();
+    wait_until("registered", || {
+        mock.links.lock().unwrap().contains_key(&share.code)
+    })
+    .await;
+
+    // Polled in turn: the reset first, up to where it waits for the old short links to go.
+    let (reset, (second, ())) = tokio::join!(sender.reset_identity(), async {
+        assert!(sender.inner.reset_running.lock().unwrap().is_some());
+        // Settings saved meanwhile, with short links on, and a second reset.
+        sender.set_short_links(true);
+        (sender.reset_identity().await, ())
+    });
+    reset.unwrap();
+    assert!(second.is_err(), "one reset at a time");
+    assert!(sender.inner.links_off.load(Ordering::SeqCst));
+    assert!(sender.inner.link_worker.lock().unwrap().is_none());
+    assert!(sender.inner.reset_running.lock().unwrap().is_none());
+    sender.shutdown().await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_reset_keeps_both_keys_and_the_short_links_setting() {
+    use std::sync::atomic::Ordering;
+    let tmp = tempfile::tempdir().unwrap();
+    let mock = MockService::default();
+    let base = mock.start().await;
+    let book = MemoryLookup::new();
+    let dir = tmp.path().join("sender");
+    let sender = node_with(&dir, Some(&base), &book).await;
+    let old_id = sender.status().node_id;
+    // The key used on the local network while the IP address is hidden.
+    let lan = crate::identity::regenerate_secret(&dir.join("lan.key")).unwrap();
+    // The new key can't be written: a folder stands in its place.
+    let secret = std::fs::read(dir.join("secret.key")).unwrap();
+    std::fs::remove_file(dir.join("secret.key")).unwrap();
+    std::fs::create_dir(dir.join("secret.key")).unwrap();
+
+    let (reset, ()) = tokio::join!(sender.reset_identity(), async {
+        // Turned off while the reset runs: that holds once it fails.
+        sender.set_short_links(false);
+    });
+    assert!(reset.is_err());
+    assert_eq!(
+        crate::identity::load_or_create_secret(&dir.join("lan.key"))
+            .unwrap()
+            .public(),
+        lan.public(),
+        "the local network key is put back"
+    );
+    assert!(!sender.inner.identity_reset.load(Ordering::SeqCst));
+    assert!(sender.inner.links_off.load(Ordering::SeqCst));
+    assert!(sender.inner.link_worker.lock().unwrap().is_some());
+
+    // Short links work again for the old identity.
+    sender.set_short_links(true);
+    assert!(!sender.inner.links_off.load(Ordering::SeqCst));
+    sender.shutdown().await.unwrap();
+    drop(sender);
+    std::fs::remove_dir(dir.join("secret.key")).unwrap();
+    std::fs::write(dir.join("secret.key"), secret).unwrap();
+    let sender = node_with(&dir, Some(&base), &book).await;
+    assert_eq!(sender.status().node_id, old_id);
+    sender.shutdown().await.unwrap();
+}

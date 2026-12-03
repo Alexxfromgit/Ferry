@@ -295,7 +295,11 @@
         />
         <span>
           Short links
-          <span class="muted hint">Short links through Ferry's link service. Needs relays.</span>
+          <span class="muted hint">
+            Short links through Ferry's link service. It never stores your files or IP address, but
+            could open shares that have no password. Turning this off breaks short links you've sent.
+            Needs relays.
+          </span>
         </span>
       </label>
       {#if restartNeeded}
@@ -369,7 +373,14 @@
         <button class="quiet" onclick={() => setDeveloper(false)}>Hide developer options</button>
       </div>
       {#if app.deviceIdReset}
-        <p class="restart" role="status">Close and reopen Ferry to use the new device ID.</p>
+        <p class="restart" role="status">
+          {#if app.info?.platform === "ios"}
+            Swipe Ferry away in the app switcher, then open it again to use the new device ID.
+          {:else}
+            Force-stop Ferry in the phone's Settings, under Apps, then open it again to use the new
+            device ID.
+          {/if}
+        </p>
       {/if}
     </section>
   {/if}
@@ -448,7 +459,7 @@
     <h2 id="reset-title">Make a new device ID?</h2>
     <p class="muted">
       Every link, short link, QR code and ticket file you've sent stops working, and downloads from
-      you can't resume. Your shares stay, with new links. {isMobile() ? "Reopen Ferry afterwards." : "Ferry restarts."}
+      you can't resume. Your shares stay, with new links. {app.info?.platform === "ios" ? "Close Ferry and open it again afterwards." : "Ferry restarts."}
     </p>
     <div class="reset-actions">
       <button class="quiet" type="button" onclick={() => resetDialog?.close()}>Cancel</button>
