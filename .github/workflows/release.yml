@@ -456,8 +456,7 @@ jobs:
           # Replaces any pending draft with one made from the last published submission, plus this
           # bundle; --noCommit leaves it there for review in Partner Center.
           $commit = if ($env:SUBMISSION -eq 'draft') { @('--noCommit') } else { @() }
-          msstore publish target/msix --inputFile "target/msix/Ferry-$env:VERSION-windows.msixupload" `
-            --appId $env:PRODUCT_ID @commit
+          msstore publish "target/msix/Ferry-$env:VERSION-windows.msixupload" --appId $env:PRODUCT_ID @commit
 
   # Android starts once the Direct signing certificate is configured; see docs/RELEASING.md.
   # Job conditions can't read environment variables, so this job reads it for them.

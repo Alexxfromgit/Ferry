@@ -34,12 +34,14 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 $tauri = Join-Path $root 'app/src-tauri'
 $config = Get-Content (Join-Path $tauri 'tauri.conf.json') -Raw | ConvertFrom-Json
 if (-not $Version) { $Version = $config.version }
-# MSIX versions have four parts, each at most 65535, and the Store keeps the last one at 0.
-if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$' -or ($Matches[1..3] | Where-Object { [int]$_ -gt 65535 })) {
-    throw "Version $Version doesn't fit an MSIX version (x.y.z, each part at most 65535)."
-}
-$msixVersion = "$Version.0"
-$OutDir = [IO.Path]::GetFullPath((Join-Path $root $OutDir))
+# MSIX versions have four parts, each at most 65535. The Store needs the first part above 0 and
+# keeps the last one at 0, so Ferry x.y.z is Store version (x+1).y.z.0: 0.4.0 is 1.4.0.0, and
+# 1.0.0 will be 2.0.0.0, still newer. Keep this mapping: the Store never takes a lower version.
+if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "Version $Version isn't x.y.z." }
+$parts = @(([int]$Matches[1] + 1), [int]$Matches[2], [int]$Matches[3])
+if ($parts | Where-Object { $_ -gt 65535 }) { throw "Version $Version doesn't fit an MSIX version." }
+$msixVersion = "$($parts -join '.').0"
+$OutDir = [IO.Path]::GetFullPath($OutDir, "$root")
 $packages = Join-Path $OutDir 'packages'
 
 # The newest Windows SDK's makeappx, built for this machine if the SDK has that build.

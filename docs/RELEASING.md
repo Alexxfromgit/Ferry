@@ -434,9 +434,12 @@ on `MSSTORE_SUBMISSION`:
   this bundle, and leaves it as a draft to review and submit in Partner Center;
 - **`submit`**: does the same and submits it for certification.
 
-The Store versions are `<version>.0` (MSIX takes four parts, and the Store needs the last one
-to be 0), so every release is newer than the last. CI can only update an app that has a
-published submission: keep `MSSTORE_SUBMISSION` unset until the first one is through.
+The Store version of Ferry `x.y.z` is `(x+1).y.z.0`: Ferry 0.4.0 is 1.4.0.0 there (Windows
+shows it under **Installed apps**), and 1.0.0 will be 2.0.0.0. MSIX takes four parts, and the
+Store needs the first above 0 and the last at 0. The mapping keeps every release newer than the
+last; keep it, as the Store won't take a lower version once one is published. CI can only
+update an app that has a published submission: keep `MSSTORE_SUBMISSION` unset until the first
+one is through.
 
 ### The first submission
 

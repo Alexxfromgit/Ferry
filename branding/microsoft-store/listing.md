@@ -47,7 +47,8 @@ Expect a rating such as IARC 3+/PEGI 3 with the descriptor "Users Interact".
 
 ## Packages
 
-- Upload `Ferry-<version>-windows.msixupload` (x64 and ARM64 in one bundle).
+- Upload `Ferry-<version>-windows.msixupload` (x64 and ARM64 in one bundle). Partner Center
+  shows its Store version, one major version above Ferry's (Ferry 0.4.0 is 1.4.0.0).
 - **Device families:** Windows 10/11 Desktop only (uncheck Xbox, HoloLens, Team and the rest).
 - Let Microsoft decide whether to make the app available to future device families: unchecked.
 
