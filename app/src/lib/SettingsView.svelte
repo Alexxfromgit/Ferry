@@ -288,7 +288,11 @@
         />
         <span>
           Short links
-          <span class="muted hint">Short links through Ferry's link service. Needs relays.</span>
+          <span class="muted hint">
+            Short links through Ferry's link service. It never stores your files or IP address, but
+            could open shares that have no password. Turning this off breaks short links you've sent.
+            Needs relays.
+          </span>
         </span>
       </label>
       {#if restartNeeded}
