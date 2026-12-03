@@ -402,7 +402,14 @@
     bind:this={relayGuide}
     class="guide"
     aria-labelledby="guide-title"
-    onclick={(e) => e.target === relayGuide && relayGuide?.close()}
+    onclick={(e) => {
+      // The dialog's own padding is the dialog too: close only for clicks outside its box.
+      if (e.target !== relayGuide || !relayGuide) return;
+      const box = relayGuide.getBoundingClientRect();
+      const inside =
+        e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
+      if (!inside) relayGuide.close();
+    }}
   >
     <h2 id="guide-title" tabindex="-1" bind:this={guideTitle}>Run your own relay</h2>
     <p class="muted">
@@ -415,7 +422,7 @@
       <li>Point a domain name at it, for example <span class="code">relay.example.com</span>.</li>
       <li>
         Install iroh-relay 1.4, the version Ferry uses:
-        <span class="code cmd">cargo install iroh-relay --features server</span>
+        <span class="code cmd">cargo install iroh-relay --version "~1.4" --features server</span>
       </li>
       <li>
         Configure it for your domain with a Let's Encrypt certificate (its README has an example),
