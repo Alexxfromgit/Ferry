@@ -260,6 +260,10 @@ struct Inner {
     /// A new identity waits for the next start: short links stay off until then, and codes of
     /// the old identity are no longer queued for removal, since the new key can't sign it.
     identity_reset: AtomicBool,
+    /// While a reset of the identity runs: whether short links should be on if it fails.
+    /// Short-link changes made meanwhile are kept here instead of applied (see
+    /// [`Node::set_short_links`]), so they can't turn short links back on mid-reset.
+    reset_running: Mutex<Option<bool>>,
     /// The link worker, while it runs.
     link_worker: Mutex<Option<AbortOnDropHandle<()>>>,
     /// Devices can be found without addresses in links (see [`Config::address_book`]).
@@ -522,6 +526,7 @@ impl Node {
                 links_wake: Arc::default(),
                 links_closing: AtomicBool::new(false),
                 identity_reset: AtomicBool::new(false),
+                reset_running: Mutex::new(None),
                 link_worker: Mutex::new(None),
                 has_address_book: config.address_book.is_some(),
                 _background: background,
@@ -647,13 +652,26 @@ impl Node {
     /// can still sign their removal (best effort, for a few seconds). Removals left over can't
     /// be signed with the new key, so they are dropped: their links lead to a device id that no
     /// longer exists and run out on the service by themselves. The running node keeps its old
-    /// identity, with short links off, until it is restarted.
+    /// identity, with short links off, until it is restarted. Only one reset runs at a time.
     pub async fn reset_identity(&self) -> anyhow::Result<()> {
         use std::sync::atomic::Ordering;
-        let links_were_on = !self.inner.links_off.load(Ordering::SeqCst);
+        /// Marks the reset as over however it ends.
+        struct Running<'a>(&'a Mutex<Option<bool>>);
+        impl Drop for Running<'_> {
+            fn drop(&mut self) {
+                *self.0.lock().unwrap() = None;
+            }
+        }
         // A second reset before the restart: the key on disk is already new.
-        let was_reset = self.inner.identity_reset.load(Ordering::SeqCst);
-        self.set_short_links(false);
+        let was_reset;
+        let _running = {
+            let mut running = self.inner.reset_running.lock().unwrap();
+            anyhow::ensure!(running.is_none(), "the device ID is already being reset");
+            *running = Some(!self.inner.links_off.load(Ordering::SeqCst));
+            was_reset = self.inner.identity_reset.load(Ordering::SeqCst);
+            self.apply_short_links(false);
+            Running(&self.inner.reset_running)
+        };
         self.stop_link_worker().await;
         self.inner.identity_reset.store(true, Ordering::SeqCst);
         let (removals, withdrawn) = {
@@ -683,10 +701,14 @@ impl Node {
                 registry.links_withdrawn = withdrawn;
             }
             self.persist();
+            // Under the lock, so a change of setting can't slip in between.
+            let mut running = self.inner.reset_running.lock().unwrap();
             self.inner.identity_reset.store(false, Ordering::SeqCst);
             self.inner.links_closing.store(false, Ordering::SeqCst);
-            self.set_short_links(links_were_on);
+            // As they were, or as set while the reset ran.
+            self.apply_short_links(running.take().unwrap_or(false));
             self.start_link_worker();
+            drop(running);
             return Err(e);
         }
         Ok(())
@@ -701,14 +723,24 @@ impl Node {
             .registry_path
             .parent()
             .context("the registry has no folder")?;
-        // The local-network key is made again when it is next needed.
-        match std::fs::remove_file(data_dir.join("lan.key")) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-                return Err(e).context("removing the local network key");
-            }
-            _ => {}
+        // The local-network key is made again when it is next needed. It is kept in memory
+        // until the new secret key is written, and put back if that fails.
+        let lan_path = data_dir.join("lan.key");
+        let lan_key = match std::fs::read(&lan_path) {
+            Ok(bytes) => Some(bytes),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e).context("reading the local network key"),
+        };
+        if lan_key.is_some() {
+            std::fs::remove_file(&lan_path).context("removing the local network key")?;
         }
-        identity::regenerate_secret(&data_dir.join("secret.key"))?;
+        if let Err(e) = identity::regenerate_secret(&data_dir.join("secret.key")) {
+            if let Some(bytes) = lan_key {
+                util::write_atomic_private(&lan_path, &bytes)
+                    .context("putting the local network key back")?;
+            }
+            return Err(e);
+        }
         Ok(())
     }
 

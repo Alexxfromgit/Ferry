@@ -150,8 +150,18 @@ impl Node {
     /// Off: shares show their full links at once, nothing more is registered or looked up, and
     /// the codes are removed from the service (saved until it confirms, so this survives a
     /// restart). On again: the shares are registered again. A node started without a link
-    /// service can't turn them on; that needs a restart.
+    /// service can't turn them on; that needs a restart. While the device ID is being reset,
+    /// the change waits: it applies if the reset fails, and is dropped once it succeeds.
     pub fn set_short_links(&self, on: bool) {
+        let mut running = self.inner.reset_running.lock().unwrap();
+        match running.as_mut() {
+            Some(wanted) => *wanted = on,
+            None => self.apply_short_links(on),
+        }
+    }
+
+    /// [`Self::set_short_links`], applied at once (a reset of the identity changes it this way).
+    pub(super) fn apply_short_links(&self, on: bool) {
         // After a new identity, the old one's codes can't be registered or removed any more.
         if self.inner.links.is_none()
             || self.inner.identity_reset.load(Ordering::SeqCst)
