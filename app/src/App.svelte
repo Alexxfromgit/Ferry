@@ -324,6 +324,10 @@
             {/if}
           {/snippet}
         </TopAppBar>
+      {:else}
+        <!-- No app bar: what scrolls up passes under the status bar, so a strip of the bar's
+             colour comes in behind the status icons once it does, keeping them legible. -->
+        <div class="status-scrim" class:scrolled={page.scrolled} aria-hidden="true"></div>
       {/if}
       <div class="m3-content" class:fab-room={app.view === "send" && !wide} class:panes={app.view !== "settings"}>
         {#if updates.info?.readyVersion && app.view !== "settings"}
@@ -489,6 +493,20 @@
 
   .wide .m3-content {
     padding: 8px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px;
+  }
+
+  .status-scrim {
+    position: sticky;
+    z-index: 4;
+    top: 0;
+    height: env(safe-area-inset-top);
+    margin-bottom: calc(-1 * env(safe-area-inset-top));
+    background: transparent;
+    transition: background-color var(--md-dur-medium) var(--md-ease-standard);
+  }
+
+  .status-scrim.scrolled {
+    background: var(--md-sys-color-surface-container);
   }
 
   /* No app bar (a phone on its side): the content starts under the status bar. */
