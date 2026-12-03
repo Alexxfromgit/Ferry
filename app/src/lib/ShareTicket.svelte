@@ -786,7 +786,8 @@
     max-width: 62ch;
   }
 
-  /* The ticket's own buttons on one row; the switch and Remove move under them when narrow. */
+  /* The ticket's own buttons on one row when it fits; the switch and Remove move under them when
+     narrow. */
   .actions {
     position: relative;
     display: flex;
@@ -797,6 +798,9 @@
 
   .main-actions {
     display: flex;
+    /* On narrow phones, and with large text, Password goes to a second row rather than being
+       cut off by the card. */
+    flex-wrap: wrap;
     gap: 0.4rem;
   }
 
