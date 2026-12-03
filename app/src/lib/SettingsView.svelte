@@ -241,7 +241,17 @@
               void persist();
             }}
           >
-            <input type="url" class="code" placeholder="https://relay.example.com" bind:value={relayUrl} />
+            <input
+              type="url"
+              class="code"
+              aria-label="Your relay's address"
+              placeholder="https://relay.example.com"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="done"
+              bind:value={relayUrl}
+            />
             <div class="relay-buttons">
               <button type="submit" disabled={!relayUrl.trim()}>Save</button>
               <button type="button" class="quiet" onclick={openRelayGuide}>How to</button>

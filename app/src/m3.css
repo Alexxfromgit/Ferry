@@ -74,10 +74,37 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* An app, not a web page: a long press doesn't select the interface's words or offer to save
+   its pictures. What people may want to copy stays selectable: what they type, links, paths,
+   ticket numbers and commands (.code). */
+.m3 body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.m3 input,
+.m3 textarea,
+.m3 .code {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.m3 img {
+  -webkit-user-drag: none;
+}
+
 @media (min-width: 600px) {
   .m3 {
     --m3-bottom-inset: env(safe-area-inset-bottom);
   }
+}
+
+/* The keyboard is up (App.svelte): no navigation bar under what floats, and the keyboard
+   already covers the gesture area. */
+.m3.m3-keyboard {
+  --m3-bottom-inset: 0px;
 }
 
 /* Lists that sit in a pane (two panes from 840dp) lay their rows out by their own width, not
@@ -253,6 +280,19 @@
   margin: 0;
 }
 
+/* Touch targets: at least 48dp, as Android's accessibility guidelines ask, whatever a
+   control's visual size (M3's 40dp buttons, icon buttons, the compact switch). The target
+   grows invisibly around the control's centre; controls already that big are unchanged. */
+.m3 button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 48px);
+  height: max(100%, 48px);
+  transform: translate(-50%, -50%);
+}
+
 /* ---- Ripple (lib/m3/ripple.ts) ---- */
 .m3-ripple-host {
   position: absolute;
@@ -410,7 +450,32 @@
   box-shadow: none;
 }
 
-/* ---- Dialogs: basic M3 dialog ---- */
+/* ---- Dialogs: basic M3 dialog ----
+   Headline-small title, 24dp padding, and text buttons for the actions (M3 dialogs don't use
+   filled ones); the confirming action keeps the primary colour, at the end. */
+.m3 dialog h2 {
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 2rem;
+}
+
+.m3 dialog button.primary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+}
+
+@media (hover: hover) {
+  .m3 dialog button.primary:hover:not(:disabled) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.m3 dialog button.primary:disabled {
+  background: transparent;
+}
+
 .m3 dialog {
   border: none;
   border-radius: var(--md-shape-xl);

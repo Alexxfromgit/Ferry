@@ -160,8 +160,39 @@
   let short = $state(matches(SHORT));
   media(SHORT, (m) => (short = m));
   const appBar = $derived(!(wide && short));
-  /** Send's floating button: in the rail on wide windows, over the content otherwise. */
-  const fab = $derived(app.view === "send");
+  /** The on-screen keyboard is up. The bottom navigation bar and the floating button step
+   *  aside while it is, as in Android's own apps, rather than ride on top of it and leave
+   *  the field being typed in a sliver of the screen. Known from the page shrinking (MainActivity
+   *  lifts it above the keyboard) against its full height. */
+  let keyboard = $state(false);
+  $effect(() => {
+    if (!isAndroid()) return;
+    let full = innerHeight;
+    let width = innerWidth;
+    const check = () => {
+      // Turned or resized: start over from this size.
+      if (innerWidth !== width) {
+        width = innerWidth;
+        full = innerHeight;
+      }
+      full = Math.max(full, innerHeight);
+      const height = Math.min(innerHeight, visualViewport?.height ?? innerHeight);
+      keyboard = height < full - 150;
+    };
+    addEventListener("resize", check);
+    visualViewport?.addEventListener("resize", check);
+    return () => {
+      removeEventListener("resize", check);
+      visualViewport?.removeEventListener("resize", check);
+    };
+  });
+  $effect(() => {
+    document.documentElement.classList.toggle("m3-keyboard", keyboard);
+  });
+
+  /** Send's floating button: in the rail on wide windows, over the content otherwise. M3
+   *  doesn't disable a FAB: while files are being copied it goes, and the page shows the copy. */
+  const fab = $derived(app.view === "send" && !app.importing);
 
   function chooseFiles() {
     void shareFromPhone("files");
@@ -252,7 +283,7 @@
 {/if}
 
 {#snippet railFab()}
-  <Fab icon="note_add" label="Choose files" placement="rail" disabled={!!app.importing} onclick={chooseFiles} />
+  <Fab icon="note_add" label="Choose files" placement="rail" onclick={chooseFiles} />
 {/snippet}
 
 {#if isAndroid()}
@@ -294,7 +325,7 @@
           {/snippet}
         </TopAppBar>
       {/if}
-      <div class="m3-content" class:fab-room={fab && !wide} class:panes={app.view !== "settings"}>
+      <div class="m3-content" class:fab-room={app.view === "send" && !wide} class:panes={app.view !== "settings"}>
         {#if updates.info?.readyVersion && app.view !== "settings"}
           <div class="m3-update" role="status">
             <Icon name="download_done" />
@@ -311,13 +342,13 @@
         {/if}
       </div>
     </main>
-    {#if !wide}
+    {#if !wide && !keyboard}
       <Navigation variant="bar" items={navItems} current={app.view} onselect={select} />
     {/if}
     <!-- Outside the scrolling page: the predictive-back preview transforms that, which would
          otherwise carry a fixed button along with it. -->
-    {#if fab && !wide}
-      <Fab icon="note_add" label="Choose files" extended={page.extended} disabled={!!app.importing} onclick={chooseFiles} />
+    {#if fab && !wide && !keyboard}
+      <Fab icon="note_add" label="Choose files" extended={page.extended} onclick={chooseFiles} />
     {/if}
   </div>
   <Snackbar aboveFab={fab && !wide} />

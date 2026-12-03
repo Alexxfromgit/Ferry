@@ -368,11 +368,18 @@
       </p>
       <label>
         Password
-        <input name="password" type="password" autocomplete="new-password" minlength={MIN_PASSWORD} required />
+        <input
+          name="password"
+          type="password"
+          autocomplete="new-password"
+          enterkeyhint="next"
+          minlength={MIN_PASSWORD}
+          required
+        />
       </label>
       <label>
         Confirm password
-        <input name="confirmation" type="password" autocomplete="new-password" required />
+        <input name="confirmation" type="password" autocomplete="new-password" enterkeyhint="done" required />
       </label>
     {#if passwordProblem}<p role="alert">{passwordProblem}</p>{/if}
     <div class="protect-actions">
@@ -414,6 +421,18 @@
     border-radius: 14px;
     background: var(--night-2);
     color: var(--ink);
+  }
+
+  /* Android: a basic M3 dialog (m3.css), with its 24dp padding. */
+  :global(.m3) .protect-dialog {
+    padding: 24px;
+    border: none;
+    border-radius: var(--md-shape-xl);
+    background: var(--md-sys-color-surface-container-high);
+  }
+
+  :global(.m3) .protect-dialog::backdrop {
+    background: rgb(0 0 0 / 0.5);
   }
 
   .protect-dialog::backdrop {

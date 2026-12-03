@@ -210,14 +210,15 @@
     top: 2px;
     left: calc(50% + 4px);
     min-width: 16px;
-    height: 16px;
+    min-height: 16px;
     padding: 0 4px;
     border-radius: var(--md-shape-full);
     background: var(--md-sys-color-error);
     color: var(--md-sys-color-on-error);
     font-size: 11px;
     font-weight: 600;
-    line-height: 16px;
+    /* Unitless, so the badge grows with the phone's font size rather than clip its number. */
+    line-height: 1.45;
     text-align: center;
     font-variant-numeric: tabular-nums;
   }

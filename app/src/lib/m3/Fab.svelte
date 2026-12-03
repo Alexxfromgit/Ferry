@@ -5,6 +5,8 @@
   // held upright) it's extended, and shrinks to its icon while the page scrolls down. In the
   // navigation rail (wide windows) it's the plain button at the rail's top, as M3 places it,
   // so it never covers the content.
+  import { scale } from "svelte/transition";
+  import { motion } from "../motion";
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons.generated";
 
@@ -30,6 +32,7 @@
   class:rail={placement === "rail"}
   class:extended={extended && placement === "float"}
   {disabled}
+  transition:scale={{ duration: motion(200), start: 0.6 }}
   aria-label={label}
   title={placement === "rail" ? label : undefined}
   {onclick}
