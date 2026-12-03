@@ -178,7 +178,7 @@ export function installDevPreview() {
           return false;
         case "reset_device_id":
           // Desktops and Android restart Ferry; only iPhones can't.
-          return true;
+          return !ios;
         case "app_info":
           return mobile
             ? { platform: ios ? "ios" : "android", mobile: true, distribution: ios ? "appstore" : "direct" }
