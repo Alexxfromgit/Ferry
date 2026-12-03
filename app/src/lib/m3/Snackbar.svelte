@@ -12,8 +12,13 @@
   let { aboveFab = false }: { aboveFab?: boolean } = $props();
 </script>
 
-<!-- Always mounted, so screen readers announce text as it arrives. -->
-<div class="anchor" class:above-fab={aboveFab} role={app.toast?.error ? "alert" : "status"}>
+<!-- Screen readers hear the words from these two regions, which stay mounted (a live region
+     that comes and goes, or changes its role, isn't reliably announced): errors interrupt,
+     the rest waits its turn. The snackbar itself is for the eyes. -->
+<div class="sr-only" role="status">{app.toast && !app.toast.error ? app.toast.text : ""}</div>
+<div class="sr-only" role="alert">{app.toast?.error ? app.toast.text : ""}</div>
+
+<div class="anchor" class:above-fab={aboveFab} aria-hidden="true">
   {#if app.toast}
     {#key app.toast}
       <div

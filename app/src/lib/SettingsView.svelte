@@ -113,8 +113,6 @@
   }
   let resetDialog = $state<HTMLDialogElement | null>(null);
   let resetting = $state(false);
-  /** Phones can't restart themselves; the new ID waits for Ferry to be reopened. */
-  let resetPending = $state(false);
 
   async function resetDeviceId() {
     resetting = true;
@@ -122,7 +120,7 @@
       const restarting = await api.resetDeviceId();
       resetDialog?.close();
       if (restarting) toast("Restarting Ferry with a new device ID…");
-      else resetPending = true;
+      else app.deviceIdReset = true;
     } catch (err) {
       toast(message(err), true);
     } finally {
@@ -248,7 +246,17 @@
               void persist();
             }}
           >
-            <input type="url" class="code" placeholder="https://relay.example.com" bind:value={relayUrl} />
+            <input
+              type="url"
+              class="code"
+              aria-label="Your relay's address"
+              placeholder="https://relay.example.com"
+              autocapitalize="off"
+              autocorrect="off"
+              spellcheck="false"
+              enterkeyhint="done"
+              bind:value={relayUrl}
+            />
             <div class="relay-buttons">
               <button type="submit" disabled={!relayUrl.trim()}>Save</button>
               <button type="button" class="quiet" onclick={openRelayGuide}>How to</button>
@@ -357,10 +365,10 @@
         <p class="muted hint relay-line">Home relay: <span class="code">{app.status.relayUrl}</span></p>
       {/if}
       <div class="dev-actions">
-        <button onclick={() => resetDialog?.showModal()} disabled={resetPending}>New device ID</button>
+        <button onclick={() => resetDialog?.showModal()} disabled={app.deviceIdReset}>New device ID</button>
         <button class="quiet" onclick={() => setDeveloper(false)}>Hide developer options</button>
       </div>
-      {#if resetPending}
+      {#if app.deviceIdReset}
         <p class="restart" role="status">Close and reopen Ferry to use the new device ID.</p>
       {/if}
     </section>
@@ -401,6 +409,7 @@
     bind:this={relayGuide}
     class="guide"
     aria-labelledby="guide-title"
+    // The dialog's own padding is the dialog too: close only for clicks outside its box.
     onclick={(e) => backdropClick(e, relayGuide) && relayGuide?.close()}
   >
     <h2 id="guide-title" tabindex="-1" bind:this={guideTitle}>Run your own relay</h2>
@@ -414,7 +423,7 @@
       <li>Point a domain name at it, for example <span class="code">relay.example.com</span>.</li>
       <li>
         Install iroh-relay 1.4, the version Ferry uses:
-        <span class="code cmd">cargo install iroh-relay --features server</span>
+        <span class="code cmd">cargo install iroh-relay --version "~1.4" --features server</span>
       </li>
       <li>
         Configure it for your domain with a Let's Encrypt certificate (its README has an example),

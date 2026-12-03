@@ -574,3 +574,32 @@ async fn a_new_device_id_takes_the_old_short_links_off_and_keeps_the_shares() {
     .expect("the new short link was registered");
     sender.shutdown().await.unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_second_reset_keeps_the_old_short_links_off() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mock = MockService::default();
+    let base = mock.start().await;
+    let book = MemoryLookup::new();
+    let dir = tmp.path().join("sender");
+    let sender = node_with(&dir, Some(&base), &book).await;
+    sender.reset_identity().await.unwrap();
+    // The new key can't be written again: a folder stands in its place.
+    std::fs::remove_file(dir.join("secret.key")).unwrap();
+    std::fs::create_dir(dir.join("secret.key")).unwrap();
+    assert!(sender.reset_identity().await.is_err());
+    assert!(
+        sender
+            .inner
+            .identity_reset
+            .load(std::sync::atomic::Ordering::SeqCst)
+    );
+    assert!(sender.inner.link_worker.lock().unwrap().is_none());
+    assert!(
+        sender
+            .inner
+            .links_off
+            .load(std::sync::atomic::Ordering::SeqCst)
+    );
+    sender.shutdown().await.unwrap();
+}

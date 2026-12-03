@@ -13,6 +13,7 @@
     navigate,
     receive,
     setPinned,
+    shareFromPhone,
     splashing,
     toast,
     type View,
@@ -29,12 +30,13 @@
   import { listen } from "@tauri-apps/api/event";
   import { canGoBack, dialogOpen, endPreview, goBack, onBack, previewBack, watchDialogs } from "./lib/back.svelte";
   import { haptic } from "./lib/haptics";
+  import Fab from "./lib/m3/Fab.svelte";
   import Icon from "./lib/m3/Icon.svelte";
   import Navigation from "./lib/m3/Navigation.svelte";
   import Snackbar from "./lib/m3/Snackbar.svelte";
   import TopAppBar from "./lib/m3/TopAppBar.svelte";
   import type { NavItem } from "./lib/m3/nav";
-  import { onPageScroll, page, resetPageScroll, WIDE } from "./lib/page.svelte";
+  import { onPageScroll, page, resetPageScroll, SHORT, WIDE } from "./lib/page.svelte";
   import { installRipples } from "./lib/m3/ripple";
   import IosIcon from "./lib/ios/Icon.svelte";
   import { chromeSender, tabView } from "./lib/ios/chrome";
@@ -142,16 +144,64 @@
     navigate(view);
   }
 
+  /** Follow a media query while the Android skin is up. */
+  function media(query: string, set: (matches: boolean) => void) {
+    $effect(() => {
+      if (!isAndroid()) return;
+      const list = matchMedia(query);
+      const changed = () => set(list.matches);
+      changed();
+      list.addEventListener("change", changed);
+      return () => list.removeEventListener("change", changed);
+    });
+  }
+
   /** Wide windows (tablets, phones on their side) get the rail instead of the bottom bar. */
-  let wide = $state(typeof matchMedia === "function" && matchMedia(WIDE).matches);
+  const matches = (query: string) => typeof matchMedia === "function" && matchMedia(query).matches;
+  let wide = $state(matches(WIDE));
+  media(WIDE, (m) => (wide = m));
+  /** Phones on their side are short as well: the rail holds the status, so the top app bar
+   *  would be an empty strip taking a sixth of the height. It goes; the page's heading stays. */
+  let short = $state(matches(SHORT));
+  media(SHORT, (m) => (short = m));
+  const appBar = $derived(!(wide && short));
+  /** The on-screen keyboard is up. The bottom navigation bar and the floating button step
+   *  aside while it is, as in Android's own apps, rather than ride on top of it and leave
+   *  the field being typed in a sliver of the screen. Known from the page shrinking (MainActivity
+   *  lifts it above the keyboard) against its full height. */
+  let keyboard = $state(false);
   $effect(() => {
     if (!isAndroid()) return;
-    const query = matchMedia(WIDE);
-    const changed = () => (wide = query.matches);
-    changed();
-    query.addEventListener("change", changed);
-    return () => query.removeEventListener("change", changed);
+    let full = innerHeight;
+    let width = innerWidth;
+    const check = () => {
+      // Turned or resized: start over from this size.
+      if (innerWidth !== width) {
+        width = innerWidth;
+        full = innerHeight;
+      }
+      full = Math.max(full, innerHeight);
+      const height = Math.min(innerHeight, visualViewport?.height ?? innerHeight);
+      keyboard = height < full - 150;
+    };
+    addEventListener("resize", check);
+    visualViewport?.addEventListener("resize", check);
+    return () => {
+      removeEventListener("resize", check);
+      visualViewport?.removeEventListener("resize", check);
+    };
   });
+  $effect(() => {
+    document.documentElement.classList.toggle("m3-keyboard", keyboard);
+  });
+
+  /** Send's floating button: in the rail on wide windows, over the content otherwise. M3
+   *  doesn't disable a FAB: while files are being copied it goes, and the page shows the copy. */
+  const fab = $derived(app.view === "send" && !app.importing);
+
+  function chooseFiles() {
+    void shareFromPhone("files");
+  }
 
   function scrolled(el: HTMLElement) {
     onPageScroll(el.scrollTop, el.scrollHeight - el.clientHeight);
@@ -199,7 +249,11 @@
   $effect(() => {
     if (!isAndroid()) return;
     const stop = listen<BackGesture>("ferry-back", ({ payload }) => {
-      if (payload.phase === "invoked") goBack();
+      // Nothing left to close (it closed another way as Back came in): hand Back to the
+      // system again, so the next press leaves Ferry rather than doing nothing.
+      if (payload.phase === "invoked") {
+        if (!goBack()) void api.setBackEnabled(false).catch(() => {});
+      }
       else if (payload.phase === "cancelled") endPreview();
       else previewBack(payload.progress, payload.edge);
     });
@@ -291,10 +345,14 @@
   <Scene mode={sceneMode} phone={narrow} panel={app.panel} />
 {/if}
 
+{#snippet railFab()}
+  <Fab icon="note_add" label="Choose files" placement="rail" onclick={chooseFiles} />
+{/snippet}
+
 {#if isAndroid()}
   <div class="m3-shell" class:wide inert={splashing()}>
     {#if wide}
-      <Navigation variant="rail" items={navItems} current={app.view} onselect={select}>
+      <Navigation variant="rail" items={navItems} current={app.view} onselect={select} header={fab ? railFab : undefined}>
         {#snippet footer()}
           <span class="rail-reach" data-level={reach.level} title={reach.text}>
             <Icon name={reachIcon} />
@@ -303,27 +361,38 @@
         {/snippet}
       </Navigation>
     {/if}
-    <main class="m3-main" bind:this={scroller} onscroll={(e) => scrolled(e.currentTarget)}>
-      <TopAppBar
-        title={tabs.find((t) => t.id === app.view)?.label ?? ""}
-        scrolled={page.scrolled}
-        collapsed={page.collapsed}
-      >
-        {#snippet actions()}
-          {#if !wide}
-            <button
-              class="icon reach-button"
-              data-level={reach.level}
-              aria-label={reach.text}
-              title={reach.text}
-              onclick={() => toast(reach.text)}
-            >
-              <Icon name={reachIcon} />
-            </button>
-          {/if}
-        {/snippet}
-      </TopAppBar>
-      <div class="m3-content" class:fab-room={app.view === "send"} class:panes={app.view !== "settings"}>
+    <main
+      class="m3-main"
+      class:bare={!appBar}
+      bind:this={scroller}
+      onscroll={(e) => scrolled(e.currentTarget)}
+    >
+      {#if appBar}
+        <TopAppBar
+          title={tabs.find((t) => t.id === app.view)?.label ?? ""}
+          scrolled={page.scrolled}
+          collapsed={page.collapsed}
+        >
+          {#snippet actions()}
+            {#if !wide}
+              <button
+                class="icon reach-button"
+                data-level={reach.level}
+                aria-label={reach.text}
+                title={reach.text}
+                onclick={() => toast(reach.text)}
+              >
+                <Icon name={reachIcon} />
+              </button>
+            {/if}
+          {/snippet}
+        </TopAppBar>
+      {:else}
+        <!-- No app bar: what scrolls up passes under the status bar, so a strip of the bar's
+             colour comes in behind the status icons once it does, keeping them legible. -->
+        <div class="status-scrim" class:scrolled={page.scrolled} aria-hidden="true"></div>
+      {/if}
+      <div class="m3-content" class:fab-room={app.view === "send" && !wide} class:panes={app.view !== "settings"}>
         {#if updates.info?.readyVersion && app.view !== "settings"}
           <div class="m3-update" role="status">
             <Icon name="download_done" />
@@ -340,11 +409,16 @@
         {/if}
       </div>
     </main>
-    {#if !wide}
+    {#if !wide && !keyboard}
       <Navigation variant="bar" items={navItems} current={app.view} onselect={select} />
     {/if}
+    <!-- Outside the scrolling page: the predictive-back preview transforms that, which would
+         otherwise carry a fixed button along with it. -->
+    {#if fab && !wide && !keyboard}
+      <Fab icon="note_add" label="Choose files" extended={page.extended} onclick={chooseFiles} />
+    {/if}
   </div>
-  <Snackbar aboveFab={app.view === "send"} />
+  <Snackbar aboveFab={fab && !wide} />
 {:else if isIos()}
   <div class="ios-shell" inert={splashing()}>
     <!-- The navigation bar: clear over the page's top, then a blurred material with the tab's
@@ -522,6 +596,25 @@
     padding: 8px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px;
   }
 
+  .status-scrim {
+    position: sticky;
+    z-index: 4;
+    top: 0;
+    height: env(safe-area-inset-top);
+    margin-bottom: calc(-1 * env(safe-area-inset-top));
+    background: transparent;
+    transition: background-color var(--md-dur-medium) var(--md-ease-standard);
+  }
+
+  .status-scrim.scrolled {
+    background: var(--md-sys-color-surface-container);
+  }
+
+  /* No app bar (a phone on its side): the content starts under the status bar. */
+  .bare .m3-content {
+    padding-top: calc(16px + env(safe-area-inset-top));
+  }
+
   /* Expanded windows (M3: 840dp and up): Send and Receive in two panes, what you act on at
      the start and the list beside it. */
   @media (min-width: 840px) {
@@ -544,10 +637,6 @@
   /* Room under the last item for the floating button. */
   .m3-content.fab-room {
     padding-bottom: 96px;
-  }
-
-  .wide .m3-content.fab-room {
-    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
   .reach-button[data-level="on"],

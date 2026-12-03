@@ -283,6 +283,23 @@
     transition: width 240ms linear;
   }
 
+  /* Android: the same, by the list's own width (a pane on wide screens). */
+  @container (max-width: 620px) {
+    :global(.m3) .strip {
+      --stub: 3rem;
+      -webkit-mask: none;
+      mask: none;
+    }
+    :global(.m3) .number,
+    :global(.m3) .meta {
+      display: none;
+    }
+    :global(.m3) .stub {
+      padding: 0 0.3rem;
+      justify-content: center;
+    }
+  }
+
   @media (max-width: 620px) {
     .strip {
       --stub: 3rem;

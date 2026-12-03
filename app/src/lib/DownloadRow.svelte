@@ -356,6 +356,28 @@
     padding: 0 6px;
   }
 
+  /* Android: the same, by the list's own width, so a row in a pane (two panes on wide
+     screens) stacks too. */
+  @container (max-width: 560px) {
+    :global(.m3) .row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: stretch;
+      column-gap: 16px;
+      row-gap: 8px;
+    }
+
+    :global(.m3) .row .actions {
+      grid-column: 2;
+      justify-content: flex-end;
+    }
+
+    :global(.m3) .info {
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+  }
+
   [data-status="paused"] .bar > :global(span) {
     background: var(--ink-soft);
   }

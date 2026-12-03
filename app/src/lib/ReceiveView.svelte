@@ -101,10 +101,14 @@
 
   /** Android: what's open below the link (a preview, a password prompt, a problem) closes with
    *  Back, the card following the gesture. */
-  let card = $state<HTMLElement | null>(null);
+  // One reference each: the cards come and go on their own, and a shared one would be cleared
+  // by whichever unmounted last.
+  let unlockCard = $state<HTMLElement | null>(null);
+  let problemCard = $state<HTMLElement | null>(null);
+  let previewCard = $state<HTMLElement | null>(null);
   const cardOpen = $derived(!!(receive.preview || receive.lockedLink || receive.problem));
   $effect(() => {
-    if (cardOpen && isAndroid()) return onBack(clearPreview, () => card);
+    if (cardOpen && isAndroid()) return onBack(clearPreview, () => previewCard ?? unlockCard ?? problemCard);
   });
 
   const listMotion = $derived(isMobile() ? motion(300) : 0);
@@ -133,17 +137,30 @@
       void checkLink(receive.link);
     }}
   >
-    <label class="sr" for="link">Ferry link</label>
-    {#if isAndroid()}<span class="field-icon"><Icon name="link" /></span>{/if}
-    <input
-      id="link"
-      type="text"
-      class="code"
-      placeholder="Paste a Ferry link"
-      bind:value={receive.link}
-      spellcheck="false"
-      autocomplete="off"
-    />
+    <!-- The field and what Android draws around it; on computers this box lays out as if it
+         weren't there (display: contents). -->
+    <div class="field">
+      {#if isAndroid()}<span class="field-icon"><Icon name="link" /></span>{/if}
+      <!-- The keyboard: no capitals or corrections in a link, and its action key checks it. -->
+      <input
+        id="link"
+        type="text"
+        class="code"
+        placeholder="Paste a Ferry link"
+        bind:value={receive.link}
+        spellcheck="false"
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        inputmode="url"
+        enterkeyhint="go"
+      />
+      <!-- After the input, so Android's outlined field can float it into the outline's notch. -->
+      <label class="sr link-label" for="link">Ferry link</label>
+      {#if isAndroid()}
+        <fieldset class="outline" aria-hidden="true"><legend><span>Ferry link</span></legend></fieldset>
+      {/if}
+    </div>
     <button class:primary={!receive.preview && !isIos()} type="submit" disabled={receive.checking || !receive.link.trim()}>
       Check link
     </button>
@@ -161,12 +178,20 @@
 
   {#if receive.lockedLink}
     {#key receive.lockedLink}
-      <form class="unlock glass" onsubmit={unlock} bind:this={card}>
+      <form class="unlock glass" onsubmit={unlock} bind:this={unlockCard}>
         {#if isAndroid()}<span class="card-icon"><Icon name="lock" /></span>{/if}
         {#if isIos()}<span class="ios-tile"><IosIcon name="lock" size={18} /></span>{/if}
         <label for="share-password">This share is protected. Enter the password the sender gave you.</label>
         <div class="paste">
-          <input id="share-password" name="password" type="password" autocomplete="off" bind:this={passwordInput} required />
+          <input
+            id="share-password"
+            name="password"
+            type="password"
+            autocomplete="off"
+            enterkeyhint="go"
+            bind:this={passwordInput}
+            required
+          />
           <button class="primary" type="submit" disabled={receive.checking}>Open share</button>
           <button class="quiet" type="button" onclick={clearPreview}>Cancel</button>
         </div>
@@ -179,7 +204,7 @@
   {:else if receive.openingTicket}
     <p class="muted status" aria-live="polite">Opening ticket…</p>
   {:else if receive.problem}
-    <div class="problem glass" role="alert" bind:this={card}>
+    <div class="problem glass" role="alert" bind:this={problemCard}>
       <p><strong>{receive.problem.title}</strong></p>
       <p class="muted">{receive.problem.detail}</p>
     </div>
@@ -187,7 +212,7 @@
 
   {#if receive.preview}
     {@const preview = receive.preview}
-    <div class="preview glass" bind:this={card} transition:slide={{ duration: listMotion }}>
+    <div class="preview glass" bind:this={previewCard} transition:slide={{ duration: listMotion }}>
       <header>
         <h2>{preview.name}</h2>
         <span>{bytes(preview.totalSize)}</span>
@@ -338,14 +363,94 @@
     flex-basis: 100%;
   }
 
+  /* The link field: M3's outlined text field, its label floated into a notch in the outline.
+     The outline is a fieldset whose legend (the label's words, unseen) cuts the notch, so the
+     gap stays see-through over the page behind. */
+  .field {
+    display: contents;
+  }
+
+  /* Android: the field is its own box, so the outline and label follow the input's height,
+     which grows with the phone's font size. */
+  :global(.m3) .field {
+    display: block;
+    position: relative;
+    flex-basis: 100%;
+  }
+
+  :global(.m3) .field input {
+    width: 100%;
+  }
+
   :global(.m3) #link {
     padding-left: 52px;
+    border-color: transparent;
+  }
+
+  :global(.m3) #link:focus {
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .outline {
+    position: absolute;
+    inset: -5px 0 0;
+    margin: 0;
+    padding: 0 8px;
+    border: 1px solid var(--md-sys-color-outline);
+    border-radius: var(--md-shape-xs);
+    pointer-events: none;
+    transition: border-color var(--md-dur-short) linear;
+  }
+
+  .outline legend {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: 11px;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1.33;
+    white-space: nowrap;
+    visibility: hidden;
+  }
+
+  .outline legend span {
+    padding: 0 4px;
+  }
+
+  :global(.m3) .link-label {
+    top: 0;
+    left: 8px;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+    padding: 0 4px;
+    transform: translateY(-50%);
+    font-size: 12px;
+    line-height: 1.33;
+    white-space: nowrap;
+    color: var(--md-sys-color-on-surface-variant);
+    pointer-events: none;
+  }
+
+  :global(.m3) .paste:has(#link:focus) .outline {
+    border-width: 2px;
+    border-color: var(--md-sys-color-primary);
+  }
+
+  :global(.m3) .paste:has(#link:focus) .link-label {
+    color: var(--md-sys-color-primary);
   }
 
   .field-icon {
     position: absolute;
+    z-index: 1;
     left: 16px;
-    top: 16px;
+    top: 50%;
+    display: grid;
+    transform: translateY(-50%);
     color: var(--md-sys-color-on-surface-variant);
     pointer-events: none;
   }
