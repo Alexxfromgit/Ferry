@@ -8,8 +8,11 @@ const TARGETS = "button:not(:disabled), [role='switch'], .m3-ripple-target";
 export function installRipples(root: HTMLElement = document.body): () => void {
   function down(e: PointerEvent) {
     if (e.button !== 0) return;
-    const target = (e.target as Element | null)?.closest<HTMLElement>(TARGETS);
-    if (!target || target.closest("[data-no-ripple]")) return;
+    let target = (e.target as Element | null)?.closest<HTMLElement>(TARGETS);
+    // A control marked data-no-ripple ripples only in its own target part, if it has one (the
+    // navigation's indicator pill), wherever it is pressed.
+    if (target?.hasAttribute("data-no-ripple")) target = target.querySelector<HTMLElement>(".m3-ripple-target");
+    if (!target) return;
 
     const rect = target.getBoundingClientRect();
     // Big enough to cover the farthest corner from the touch point.

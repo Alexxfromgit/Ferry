@@ -14,12 +14,16 @@
     items,
     current,
     onselect,
+    header,
     footer,
   }: {
     variant: "bar" | "rail";
     items: NavItem[];
     current: View;
     onselect: (id: View) => void;
+    /** The top of the rail: the screen's floating action button, if it has one (Ferry's logo
+     *  otherwise). */
+    header?: Snippet;
     /** Under the destinations, at the foot of the rail. */
     footer?: Snippet;
   } = $props();
@@ -27,7 +31,10 @@
 
 <nav class="nav-{variant}" aria-label="Main">
   {#if variant === "rail"}
-    <img class="logo" src="/ferry-icon.png" alt="" width="40" height="40" />
+    <!-- A fixed-height slot, so the destinations stay put as the FAB comes and goes. -->
+    <div class="rail-top">
+      {#if header}{@render header()}{:else}<img class="logo" src="/ferry-icon.png" alt="" width="40" height="40" />{/if}
+    </div>
   {/if}
   <div class="items">
     {#each items as item (item.id)}
@@ -83,6 +90,24 @@
     height: 100%;
     padding: calc(16px + env(safe-area-inset-top)) 0 calc(20px + env(safe-area-inset-bottom))
       env(safe-area-inset-left);
+    /* A phone on its side is short: never cut a destination off. */
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .rail-top {
+    flex: none;
+    display: grid;
+    place-items: center;
+    height: 56px;
+  }
+
+  @media (max-height: 420px) {
+    .nav-rail {
+      gap: 16px;
+      padding-top: calc(12px + env(safe-area-inset-top));
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    }
   }
 
   .logo {
@@ -99,6 +124,7 @@
   }
 
   .footer {
+    flex: none;
     margin-top: auto;
   }
 

@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
-  // M3 extended floating action button: the screen's main action, in Ferry's magenta. It
-  // shrinks to its icon while the page scrolls down and grows back at the top.
+  // M3 floating action button: the screen's main action, in Ferry's magenta. Floating (phones
+  // held upright) it's extended, and shrinks to its icon while the page scrolls down. In the
+  // navigation rail (wide windows) it's the plain button at the rail's top, as M3 places it,
+  // so it never covers the content.
   import Icon from "./Icon.svelte";
   import type { IconName } from "./icons.generated";
 
@@ -11,11 +13,27 @@
     label,
     extended = true,
     disabled = false,
+    placement = "float",
     onclick,
-  }: { icon: IconName; label: string; extended?: boolean; disabled?: boolean; onclick: () => void } = $props();
+  }: {
+    icon: IconName;
+    label: string;
+    extended?: boolean;
+    disabled?: boolean;
+    placement?: "float" | "rail";
+    onclick: () => void;
+  } = $props();
 </script>
 
-<button class="fab" class:extended {disabled} aria-label={label} {onclick}>
+<button
+  class="fab"
+  class:rail={placement === "rail"}
+  class:extended={extended && placement === "float"}
+  {disabled}
+  aria-label={label}
+  title={placement === "rail" ? label : undefined}
+  {onclick}
+>
   <Icon name={icon} />
   <span class="text" aria-hidden="true">{label}</span>
 </button>
@@ -54,6 +72,18 @@
   .fab.extended {
     gap: 12px;
     padding: 0 20px 0 16px;
+  }
+
+  /* In the rail: in the flow, a little lower than a floating one. */
+  .fab.rail,
+  .fab.rail:hover:not(:disabled) {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 56px;
+    padding: 0;
+    justify-content: center;
+    box-shadow: var(--md-elev-1);
   }
 
   .fab:disabled {

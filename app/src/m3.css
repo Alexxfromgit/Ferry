@@ -80,6 +80,14 @@
   }
 }
 
+/* Lists that sit in a pane (two panes from 840dp) lay their rows out by their own width, not
+   the window's: see the @container rules in DownloadRow, ShareTicket and ShareStrip. */
+.m3 .downloads,
+.m3 .tickets,
+.m3 .strips {
+  container-type: inline-size;
+}
+
 /* Headings: headline-medium for a page's title (shown as the large app bar), title-large for
    sections. M3 titles are medium weight, not bold. */
 .m3 h1 {
@@ -94,6 +102,19 @@
   font-weight: 500;
   letter-spacing: 0;
   line-height: 1.3;
+}
+
+/* A phone on its side (compact height, where the app bar goes): the page's heading and intro
+   take less of the little height there is. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .m3 h1 {
+    font-size: var(--t-lg);
+    line-height: 1.3;
+  }
+
+  .m3 .lede {
+    font-size: var(--t-sm);
+  }
 }
 
 .m3 .h-count {

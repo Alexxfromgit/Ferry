@@ -10,10 +10,8 @@
   import { motion } from "./motion";
   import ShareStrip from "./ShareStrip.svelte";
   import ShareTicket from "./ShareTicket.svelte";
-  import Fab from "./m3/Fab.svelte";
   import Icon from "./m3/Icon.svelte";
   import SegmentedButton from "./m3/SegmentedButton.svelte";
-  import { page } from "./m3/page.svelte";
 
   /** Android's list motion: items slide in and out, and the rest move over. Elsewhere the
    *  lists change in place, as before. */
@@ -230,14 +228,10 @@
   {/if}
 </section>
 
-{#if isAndroid()}
-  <Fab icon="note_add" label="Choose files" extended={page.extended} disabled={!!app.importing} onclick={() => pick(false)} />
-{/if}
-
 <style>
   /* ---- Android ---- */
-  /* The FAB makes tickets from files; the pier holds only the folder button, or the copy's
-     progress in a card while one is under way. */
+  /* The FAB (in App.svelte) makes tickets from files; the pier holds only the folder button,
+     or the copy's progress in a card while one is under way. */
   :global(.m3) .pier {
     border: none;
     border-radius: var(--md-shape-l);

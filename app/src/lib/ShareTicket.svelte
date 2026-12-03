@@ -949,6 +949,49 @@
     color: #fff;
   }
 
+  /* Android, a phone on its side: the enlarged code fits the height, the words beside it. */
+  @media (max-height: 480px) {
+    :global(.m3) .qr-large[open] {
+      grid-template-columns: auto minmax(0, 14rem);
+      align-items: center;
+      justify-items: start;
+      column-gap: 1.5rem;
+      max-width: none;
+      text-align: start;
+    }
+    :global(.m3) .qr-frame {
+      grid-row: span 2;
+    }
+    :global(.m3) .qr-frame :global(svg) {
+      width: min(280px, calc(100dvh - 5rem));
+      height: min(280px, calc(100dvh - 5rem));
+    }
+  }
+
+  /* Android: the same, by the list's own width, so a ticket in a pane (two panes on wide
+     screens) stacks too, rather than cutting its fields short. */
+  @container (max-width: 680px) {
+    :global(.m3) .ticket {
+      grid-template-columns: 1fr;
+      -webkit-mask: none;
+      mask: none;
+    }
+    :global(.m3) .stub {
+      border-left: none;
+      border-top: 2px dashed #e2c8d8;
+    }
+    :global(.m3) .stub-body {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    :global(.m3) .fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    :global(.m3) .fields .from {
+      grid-column: 1 / -1;
+    }
+  }
+
   @media (max-width: 620px) {
     .ticket {
       grid-template-columns: 1fr;

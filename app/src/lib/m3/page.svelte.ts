@@ -31,3 +31,6 @@ export function resetPageScroll() {
 
 /** Wide enough for the navigation rail and roomier layouts (M3's medium window class). */
 export const WIDE = "(min-width: 600px)";
+
+/** Short enough that vertical space comes first (M3's compact height: a phone on its side). */
+export const SHORT = "(max-height: 480px)";
