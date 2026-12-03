@@ -1,7 +1,10 @@
 name: CLA
 
+# `pull_request`, not `pull_request_target`: GitHub blocks the latter in public repositories
+# by default since 2026-12-02, and this check needs no secrets or write access. A fork's
+# pull request runs its own copy of this file, so review changes to it there.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize]
 
 permissions:
