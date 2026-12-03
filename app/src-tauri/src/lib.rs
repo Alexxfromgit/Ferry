@@ -415,10 +415,10 @@ fn restart_needed(state: State<'_, AppState>) -> bool {
 }
 
 /// Developer option: give this device a new ID. Every link sent before stops working. Returns
-/// `true` when Ferry restarts to use it; phones can't restart themselves, so the new ID takes
-/// effect when Ferry is next opened.
+/// `true` when Ferry restarts to use it. An iPhone app can't restart itself, so there the new ID
+/// takes effect when Ferry is next started.
 #[tauri::command]
-#[cfg_attr(mobile, allow(unused_variables))]
+#[cfg_attr(target_os = "ios", allow(unused_variables))]
 async fn reset_device_id(app: AppHandle, state: State<'_, AppState>) -> CmdResult<bool> {
     state.node.reset_identity().await.map_err(fail)?;
     #[cfg(desktop)]
@@ -426,7 +426,23 @@ async fn reset_device_id(app: AppHandle, state: State<'_, AppState>) -> CmdResul
         app.request_restart();
         Ok(true)
     }
-    #[cfg(mobile)]
+    // Leaving Ferry only moves it to the background, keeping the old ID in use: start it again.
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_ferry_mobile::FerryMobileExt;
+        // As on exit: the store is closed cleanly and downloads resume after the restart.
+        state.node.shutdown().await.map_err(fail)?;
+        let restarted = tauri::async_runtime::spawn_blocking(move || app.ferry_mobile().restart())
+            .await
+            .map_err(fail)?;
+        // The node is down, so Ferry has to be started again by hand: the UI says how.
+        if let Err(e) = restarted {
+            tracing::warn!("could not restart Ferry: {e}");
+            return Ok(false);
+        }
+        Ok(true)
+    }
+    #[cfg(target_os = "ios")]
     Ok(false)
 }
 

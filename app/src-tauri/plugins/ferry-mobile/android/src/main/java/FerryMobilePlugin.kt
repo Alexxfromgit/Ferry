@@ -306,6 +306,25 @@ class FerryMobilePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
+    /**
+     * Start Ferry again in a new process, as after a new device ID. Leaving the app doesn't end
+     * its process (Back only moves it to the background), so this is the only way the new
+     * identity is picked up without the user force-stopping Ferry. Rust has shut the node down
+     * by now; the notification's service goes too, or it would keep the old process alive.
+     */
+    @Command
+    fun restart(invoke: Invoke) {
+        val component = activity.packageManager.getLaunchIntentForPackage(activity.packageName)?.component
+        if (component == null) {
+            invoke.reject("Couldn't find how to open Ferry again")
+            return
+        }
+        TransferService.stop(activity)
+        invoke.resolve()
+        activity.startActivity(Intent.makeRestartActivityTask(component))
+        Runtime.getRuntime().exit(0)
+    }
+
     /** Android 13+ hides notifications, the transfer one included, until the user allows them. */
     private fun askForNotifications() {
         if (Build.VERSION.SDK_INT < 33 || askedForNotifications) return

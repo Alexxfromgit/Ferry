@@ -42,7 +42,8 @@ export const app = $state({
   shareLayout: loadShareLayout(),
   /** Developer options in Settings, unlocked by tapping the version seven times. */
   developer: loadDeveloper(),
-  /** A new device ID waits for Ferry to be reopened (phones can't restart themselves). */
+  /** A new device ID waits for Ferry to be started again: on iPhones, which can't restart an
+   *  app, and on Android if its restart failed. */
   deviceIdReset: false,
   downloads: [] as DownloadInfo[],
   importing: null as Importing | null,
