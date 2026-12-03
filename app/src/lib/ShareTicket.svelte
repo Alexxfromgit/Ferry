@@ -838,6 +838,12 @@
     white-space: nowrap;
   }
 
+  /* Android's wider letter spacing: a little less padding keeps the three buttons on one row on
+     360dp phones, the most common width. */
+  :global(.m3) .main-actions button {
+    padding-inline: 0.6rem;
+  }
+
   .lock {
     flex: none;
   }
