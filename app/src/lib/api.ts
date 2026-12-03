@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 import { invoke } from "@tauri-apps/api/core";
+import type { Chrome } from "./ios/chrome";
 import type { AppInfo, DownloadInfo, NodeStatus, Preview, SaveState, Settings, ShareInfo, UpdateInfo } from "./types";
 
 type IncomingShare = { kind: "link"; link: string } | { kind: "file"; path: string };
@@ -58,6 +59,8 @@ export const api = {
   shareLink: (id: string) => invoke<void>("share_link", { id }),
   // Android only: Back goes to Ferry while something in it is open (see back.svelte.ts).
   setBackEnabled: (enabled: boolean) => invoke<void>("set_back_enabled", { enabled }),
+  // iPhone only: the native tab bar over the page (see lib/ios/chrome.ts).
+  setChrome: (chrome: Chrome) => invoke<void>("set_chrome", { chrome }),
   // Windows tray panel: pinned, it stays open when focus moves away; held, a dialog is up.
   setPanelPinned: (pinned: boolean) => invoke<void>("set_panel_pinned", { pinned }),
   panelHold: (held: boolean) => invoke<void>("panel_hold", { held }),

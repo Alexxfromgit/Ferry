@@ -6,6 +6,7 @@
   import Tauri
   import UIKit
   import UserNotifications
+  import WebKit
 
   /// What the transfer status (on Android, the notification) shows.
   struct TransferStatus: Equatable, Sendable {
@@ -22,6 +23,11 @@
   /// Events for Rust's `MobileEvent`.
   private struct Event: Encodable, Sendable {
     let type: String
+  }
+
+  private struct TabEvent: Encodable, Sendable {
+    let type = "tab"
+    let view: String
   }
 
   private struct SharedEvent: Encodable, Sendable {
@@ -46,6 +52,8 @@
     private var continued: ContinuedDownload?
     private var preview: PreviewSource?
     private var askedForNotifications = false
+    private lazy var chrome = ChromeHost()
+    private var keyboard: KeyboardFit?
     /// Tauri's root view controller.
     private var root: () -> UIViewController? = { nil }
 
@@ -58,6 +66,7 @@
 
     func start(root: @escaping () -> UIViewController?) {
       self.root = root
+      chrome.model.onSelect = { [weak self] view in self?.emit(TabEvent(view: view)) }
       background = Background { [weak self] phase in self?.backgroundChanged(phase) }
       live = LiveTransfer()
       live?.retryWhenActive()
@@ -307,6 +316,34 @@
       guard !askedForNotifications else { return }
       askedForNotifications = true
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    // ------------------------------------------------------------------ chrome
+
+    /// Show the tab bar as the page says. It goes over Tauri's view the first time: by then
+    /// the page is up, so that view is there.
+    func setChrome(_ args: ChromeArgs) {
+      if !chrome.installed, let root = root() {
+        chrome.install(in: root)
+      }
+      chrome.apply(args)
+    }
+
+    func fitKeyboard(_ webview: WKWebView) {
+      keyboard = KeyboardFit(webview)
+    }
+
+    /// Touch feedback, played from Ferry's view (iOS follows the System Haptics setting).
+    func haptic(_ kind: String) {
+      guard let view = root()?.view else { return }
+      switch kind {
+      case "confirm":
+        UINotificationFeedbackGenerator(view: view).notificationOccurred(.success)
+      case "reject":
+        UINotificationFeedbackGenerator(view: view).notificationOccurred(.error)
+      default:
+        UISelectionFeedbackGenerator(view: view).selectionChanged()
+      }
     }
 
     // ------------------------------------------------------------- utilities

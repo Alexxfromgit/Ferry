@@ -44,9 +44,11 @@
     padding: 0.25rem;
   }
 
-  .switch:hover:not(:disabled) {
-    background: #f3e6ef;
-    border-color: transparent;
+  @media (hover: hover) {
+    .switch:hover:not(:disabled) {
+      background: #f3e6ef;
+      border-color: transparent;
+    }
   }
 
   .track {
@@ -76,6 +78,31 @@
 
   [aria-checked="true"] .knob {
     transform: translateX(14px);
+  }
+
+  /* iPhone: an iOS switch's size and spring, in the ticket's colours. */
+  :global(.ios) .switch {
+    min-height: 36px;
+  }
+
+  :global(.ios) .track {
+    width: 46px;
+    height: 28px;
+    background: #d9c6d2;
+  }
+
+  :global(.ios) .knob {
+    width: 24px;
+    height: 24px;
+    transition: transform 420ms var(--ios-spring);
+  }
+
+  :global(.ios) [aria-checked="true"] .track {
+    background: var(--ios-accent-fill);
+  }
+
+  :global(.ios) [aria-checked="true"] .knob {
+    transform: translateX(18px);
   }
 
   .text {

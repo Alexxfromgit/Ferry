@@ -85,6 +85,9 @@ pub enum MobileEvent {
         progress: f32,
         edge: i8,
     },
+    /// iOS: a tab of the native tab bar (see [`FerryMobile::set_chrome`]) was tapped. `view`
+    /// is the page's name for it: "send", "receive" or "settings".
+    Tab { view: String },
 }
 
 /// Where a back gesture is (see [`MobileEvent::Back`]).
@@ -107,6 +110,31 @@ pub enum Haptic {
     Confirm,
     /// Something refused: an error.
     Reject,
+}
+
+/// What iOS's native tab bar shows (see [`FerryMobile::set_chrome`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Chrome {
+    /// The tab that is open: "send", "receive" or "settings".
+    pub view: String,
+    /// Counts shown on tabs, with their words for VoiceOver.
+    pub badges: Vec<Badge>,
+    /// The bar is shown. The page hides it under its dialogs, the QR scanner and the intro.
+    pub visible: bool,
+    /// The page was scrolled down: the bar shrinks to its icons, as iOS tab bars do.
+    pub minimized: bool,
+}
+
+/// A count on a tab of the native tab bar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Badge {
+    pub view: String,
+    /// What the badge shows, such as "3" or "99+".
+    pub count: String,
+    /// What VoiceOver reads, such as "3 downloads under way".
+    pub text: String,
 }
 
 /// The result of copying picked items into Ferry's storage.
@@ -164,7 +192,6 @@ struct UrisArgs<'a> {
     uris: &'a [String],
 }
 
-#[cfg(target_os = "android")]
 #[derive(Serialize)]
 struct HapticArgs {
     kind: Haptic,
@@ -269,8 +296,7 @@ impl<R: Runtime> FerryMobile<R> {
     }
 
     /// Play the system's touch feedback for `kind`. Android follows the phone's own
-    /// touch-feedback setting.
-    #[cfg(target_os = "android")]
+    /// touch-feedback setting, iOS its System Haptics setting.
     pub fn haptic(&self, kind: Haptic) -> Result<(), String> {
         self.call::<Ignored>("haptic", HapticArgs { kind })
             .map(drop)
@@ -282,6 +308,12 @@ impl<R: Runtime> FerryMobile<R> {
     pub fn set_back_enabled(&self, enabled: bool) -> Result<(), String> {
         self.call::<Ignored>("setBackEnabled", BackArgs { enabled })
             .map(drop)
+    }
+
+    /// Show the native tab bar as `chrome` says. Its taps come back as [`MobileEvent::Tab`].
+    #[cfg(target_os = "ios")]
+    pub fn set_chrome(&self, chrome: &Chrome) -> Result<(), String> {
+        self.call::<Ignored>("setChrome", chrome).map(drop)
     }
 
     /// Start or update the transfer notification (and foreground service), or stop it with

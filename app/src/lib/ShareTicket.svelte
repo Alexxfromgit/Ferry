@@ -6,7 +6,7 @@
   import { bytes, duration, formatCode, plural, shortId, shortPath } from "./format";
   import { copyLink, removeShare, sendLink, setSharing, shareAgain, statusLine } from "./shareActions";
   import ShareSwitch from "./ShareSwitch.svelte";
-  import { app, isMobile, toast } from "./store.svelte";
+  import { app, isIos, isMobile, toast } from "./store.svelte";
   import type { ReceiverProgress, ShareActivity, ShareInfo, SkipReason } from "./types";
 
   let { share, activity }: { share: ShareInfo; activity?: ShareActivity } = $props();
@@ -390,11 +390,14 @@
 </dialog>
 
 <!-- A native modal dialog: focus moves in, Escape closes it, the page behind is inert, and
-     focus returns to the QR button afterwards. Clicking the backdrop also closes it. -->
+     focus returns to the QR button afterwards. Clicking the backdrop also closes it. On the
+     iPhone the sheet itself takes the focus, not its Close button, which would show a focus
+     ring nobody asked for. -->
 <dialog
   bind:this={qrDialog}
   class="qr-large"
   aria-label="QR code for {share.name}"
+  autofocus={isIos()}
   onclick={(e) => e.target === qrDialog && qrDialog?.close()}
 >
   {#if qr}
@@ -407,6 +410,17 @@
 </dialog>
 
 <style>
+  /* iPhone: the ticket keeps its paper look; only its buttons become capsules (ios.css takes
+     button borders away, which the outlined ones here need). */
+  :global(.ios) .actions button,
+  :global(.ios) .problem-actions button {
+    min-height: 36px;
+    border-style: solid;
+    border-width: 1px;
+    border-radius: 999px;
+    font-weight: 600;
+  }
+
   .protect-dialog {
     width: min(27rem, calc(100% - 2rem));
     padding: 1.4rem;
@@ -825,9 +839,11 @@
     color: #fff;
   }
 
-  .t-main:hover:not(:disabled) {
-    background: #43142f;
-    border-color: #43142f;
+  @media (hover: hover) {
+    .t-main:hover:not(:disabled) {
+      background: #43142f;
+      border-color: #43142f;
+    }
   }
 
   .t-line {
@@ -836,9 +852,11 @@
     color: var(--paper-ink);
   }
 
-  .t-line:hover:not(:disabled) {
-    background: #f3e6ef;
-    border-color: #c9a6bd;
+  @media (hover: hover) {
+    .t-line:hover:not(:disabled) {
+      background: #f3e6ef;
+      border-color: #c9a6bd;
+    }
   }
 
   .t-text {
@@ -847,10 +865,12 @@
     color: var(--paper-soft);
   }
 
-  .t-text:hover:not(:disabled) {
-    background: transparent;
-    border-color: #f0b4b4;
-    color: #c0392b;
+  @media (hover: hover) {
+    .t-text:hover:not(:disabled) {
+      background: transparent;
+      border-color: #f0b4b4;
+      color: #c0392b;
+    }
   }
 
   .stub {
@@ -887,10 +907,12 @@
     place-items: center;
   }
 
-  .qr:hover:not(:disabled) {
-    background: #fff;
-    border-color: var(--magenta);
-    box-shadow: 0 0 0 3px rgb(255 45 149 / 0.18);
+  @media (hover: hover) {
+    .qr:hover:not(:disabled) {
+      background: #fff;
+      border-color: var(--magenta);
+      box-shadow: 0 0 0 3px rgb(255 45 149 / 0.18);
+    }
   }
 
   .qr :global(svg) {

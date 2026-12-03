@@ -144,9 +144,11 @@ button {
   transition: background 140ms, border-color 140ms, box-shadow 140ms;
 }
 
-button:hover:not(:disabled) {
-  background: var(--glass-strong);
-  border-color: rgb(255 255 255 / 0.22);
+@media (hover: hover) {
+  button:hover:not(:disabled) {
+    background: var(--glass-strong);
+    border-color: rgb(255 255 255 / 0.22);
+  }
 }
 
 button:disabled {
@@ -162,10 +164,12 @@ button.primary {
   box-shadow: 0 0 0 1px rgb(255 45 149 / 0.25), 0 6px 22px -6px var(--magenta-glow);
 }
 
-button.primary:hover:not(:disabled) {
-  background: linear-gradient(180deg, #ff63b3, #ff3a9c 55%, #ea2489);
-  border-color: rgb(255 170 215 / 0.8);
-  box-shadow: 0 0 0 1px rgb(255 45 149 / 0.35), 0 8px 28px -6px var(--magenta-glow);
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #ff63b3, #ff3a9c 55%, #ea2489);
+    border-color: rgb(255 170 215 / 0.8);
+    box-shadow: 0 0 0 1px rgb(255 45 149 / 0.35), 0 8px 28px -6px var(--magenta-glow);
+  }
 }
 
 button.quiet {
@@ -174,15 +178,19 @@ button.quiet {
   color: var(--ink-soft);
 }
 
-button.quiet:hover:not(:disabled) {
-  color: var(--ink);
-  background: var(--glass);
-  border-color: var(--glass-edge);
+@media (hover: hover) {
+  button.quiet:hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--glass);
+    border-color: var(--glass-edge);
+  }
 }
 
-button.danger:hover:not(:disabled) {
-  color: var(--danger);
-  border-color: rgb(255 107 107 / 0.5);
+@media (hover: hover) {
+  button.danger:hover:not(:disabled) {
+    color: var(--danger);
+    border-color: rgb(255 107 107 / 0.5);
+  }
 }
 
 input[type="text"],

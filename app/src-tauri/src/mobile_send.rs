@@ -36,8 +36,11 @@ const INCOMING_EVENT: &str = "ferry-incoming";
 const STAGING_EVENT: &str = "ferry-staging";
 /// Something to tell the user that didn't come from a command (payload: the text).
 const NOTICE_EVENT: &str = "ferry-notice";
-/// Android's back gesture, while Ferry takes it (payload: [`BackGesture`]; see `android_ui.rs`).
+/// Android's back gesture, while Ferry takes it (payload: [`BackGesture`]; see `phone_ui.rs`).
 const BACK_EVENT: &str = "ferry-back";
+/// iOS: a tab of the native tab bar was tapped (payload: the page's view name; see
+/// `phone_ui.rs`).
+const TAB_EVENT: &str = "ferry-tab";
 
 #[derive(Clone, Serialize)]
 struct BackGesture {
@@ -319,6 +322,9 @@ fn on_mobile_event(app: &AppHandle, event: MobileEvent) {
                 },
             )
             .ok();
+        }
+        MobileEvent::Tab { view } => {
+            app.emit(TAB_EVENT, view).ok();
         }
         MobileEvent::StageProgress {
             done_bytes,

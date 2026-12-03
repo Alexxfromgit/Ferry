@@ -1,0 +1,557 @@
+/* Ferry on iPhone: an iOS 26 app in Ferry's colours. Everything here is under `.ios`, which
+   only the iPhone build sets on <html> (see `initRest` in lib/store.svelte.ts); desktop and
+   Android keep their own looks.
+
+   The tab bar is native SwiftUI with real Liquid Glass (the ferry-mobile plugin's
+   Chrome.swift); this skin keeps glass for things that float, as iOS does, and draws the page
+   as iOS draws content: San Francisco type with SF Rounded for titles and numbers, filled cards
+   with hairline edges, capsule buttons, switches, and sheets. The paper tickets keep their
+   look: they are Ferry's one loud thing.
+
+   app.css's tokens (--ink, --glass…) are remapped here, so components follow without edits. */
+
+/* Text keeps its size when the phone turns: WebKit would otherwise enlarge paragraphs in
+   landscape, as it does for pages not made for phones. */
+html.ios {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+.ios {
+  /* Surfaces, darkest first */
+  --ios-bg: #08060b;
+  --ios-s1: #151018;
+  --ios-s2: #221a26;
+  --ios-s3: #2e2533;
+  --ios-sep: rgb(255 255 255 / 0.08);
+  --ios-sep-strong: rgb(255 255 255 / 0.14);
+
+  /* Text */
+  --ios-fg: #f7f1f6;
+  --ios-fg2: #c2b3c3;
+  --ios-fg3: #8f7f92;
+
+  /* Accent: Ferry's magenta, and a gradient for the one primary action */
+  --ios-accent: #ff4fa7;
+  --ios-accent-fill: #ff2d95;
+  --ios-accent-tint: rgb(255 45 149 / 0.16);
+  --ios-gradient: linear-gradient(135deg, #c7127a, #ff2d95 52%, #ff7ab8);
+  --ios-on-accent: #fff;
+
+  /* Status */
+  --ios-ok: #3ddc97;
+  --ios-ok-tint: rgb(61 220 151 / 0.14);
+  --ios-bad: #ff5c7a;
+  --ios-bad-tint: rgb(255 92 122 / 0.14);
+  --ios-warn: #ffc15e;
+  --ios-warn-tint: rgb(255 193 94 / 0.14);
+  --ios-relay: #c3adff;
+
+  /* Shape */
+  --ios-r-xs: 6px;
+  --ios-r-s: 10px;
+  --ios-r-m: 14px;
+  --ios-r-l: 20px;
+  --ios-r-xl: 28px;
+  --ios-r-sheet: 34px;
+
+  /* Layout */
+  --ios-gutter: 16px;
+  --ios-bar-h: 44px;
+  /* Room the floating tab bar takes at the bottom, over the home indicator's inset. */
+  --ios-tab-room: 76px;
+
+  /* Motion: a spring (bounce ≈ 0.2), as SwiftUI's .snappy */
+  --ios-spring: linear(
+    0, 0.012 1%, 0.048 2.1%, 0.188 4.6%, 0.409 8%, 0.627 11.8%, 0.795 15.6%, 0.917 19.6%,
+    0.995 23.9%, 1.035 27.9%, 1.052 32.4%, 1.049 37.5%, 1.024 46.7%, 1.006 55.8%, 0.998 70.3%, 1
+  );
+
+  /* app.css's tokens, as iOS roles */
+  --night-2: var(--ios-s1);
+  --glass: var(--ios-s1);
+  --glass-strong: var(--ios-s2);
+  --glass-edge: var(--ios-sep);
+  --glass-shine: transparent;
+  --ink: var(--ios-fg);
+  --ink-soft: var(--ios-fg2);
+  --ink-faint: var(--ios-fg3);
+  --magenta-soft: var(--ios-accent-tint);
+  --magenta-glow: rgb(255 45 149 / 0.35);
+  --relay: var(--ios-relay);
+  --danger: var(--ios-bad);
+  --focus: var(--ios-accent);
+  /* Cards are filled, as on iOS; glass is for what floats. */
+  --blur: none;
+
+  /* San Francisco, at iOS's text styles: footnote, subheadline, body, title 3, title 2, title 1 */
+  --font: -apple-system, system-ui, "SF Pro Text", sans-serif;
+  --display: ui-rounded, -apple-system, system-ui, sans-serif;
+  --t-xs: 13px;
+  --t-sm: 15px;
+  --t-md: 17px;
+  --t-lg: 20px;
+  --t-xl: 22px;
+  --t-2xl: 28px;
+
+  font-family: var(--font);
+  font-variation-settings: normal;
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--ios-fg);
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  text-rendering: optimizeLegibility;
+}
+
+/* Recursive's axes don't apply to San Francisco; code is SF Mono. */
+.ios .code {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-variation-settings: normal;
+  letter-spacing: 0;
+}
+
+/* ---- Type ---- */
+/* Titles and numbers in SF Rounded, heavy, as CertPrep's display style. */
+.ios h1 {
+  font-family: var(--display);
+  font-size: var(--t-2xl);
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  line-height: 1.12;
+}
+
+.ios h2 {
+  font-family: var(--display);
+  font-size: var(--t-lg);
+  font-weight: 750;
+  letter-spacing: -0.008em;
+  line-height: 1.25;
+}
+
+.ios h3 {
+  font-size: var(--t-md);
+  font-weight: 600;
+}
+
+.ios .h-count {
+  font-family: var(--display);
+  font-variation-settings: normal;
+  font-weight: 650;
+  color: var(--ios-fg3);
+}
+
+/* A small uppercase label over a group, as iOS's grouped section headers. */
+.ios .eyebrow {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ios-fg3);
+}
+
+/* ---- Surfaces ---- */
+/* What was dark glass is a filled card with a hairline edge. */
+.ios .glass {
+  background: var(--ios-s1);
+  border: 1px solid var(--ios-sep);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* An icon in a tinted rounded square, leading a row or a card's title. */
+.ios .ios-tile {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--ios-accent-tint);
+  color: var(--ios-accent);
+}
+
+/* ---- Hero ----
+   The top of Send and Receive: a slowly drifting aurora in Ferry's magenta and the relay's
+   lavender, from the screen's top edge (under the status bar) to a rounded bottom. Its
+   content sits on it in clear glass. */
+html.ios .ios-hero {
+  position: relative;
+  isolation: isolate;
+  max-width: none;
+  overflow: hidden;
+  margin: calc(-1 * (env(safe-area-inset-top) + var(--ios-bar-h))) calc(-1 * (var(--ios-gutter) + env(safe-area-inset-right))) 28px
+    calc(-1 * (var(--ios-gutter) + env(safe-area-inset-left)));
+  padding: calc(env(safe-area-inset-top) + var(--ios-bar-h) + 6px) calc(var(--ios-gutter) + env(safe-area-inset-right)) 26px
+    calc(var(--ios-gutter) + env(safe-area-inset-left));
+  border-radius: 0 0 36px 36px;
+  background: #170a19;
+  --hero-fg: #fff6fb;
+  --hero-fg2: rgb(255 238 248 / 0.78);
+}
+
+html.ios .ios-hero::before {
+  content: "";
+  position: absolute;
+  inset: -45%;
+  z-index: -2;
+  background:
+    radial-gradient(38% 30% at 22% 34%, rgb(255 45 149 / 0.78), transparent 70%),
+    radial-gradient(34% 34% at 78% 26%, rgb(183 156 255 / 0.62), transparent 70%),
+    radial-gradient(42% 36% at 60% 66%, rgb(184 16 106 / 0.75), transparent 70%),
+    radial-gradient(30% 26% at 20% 70%, rgb(255 122 184 / 0.42), transparent 70%),
+    radial-gradient(26% 24% at 86% 62%, rgb(255 79 167 / 0.4), transparent 70%);
+  filter: blur(18px) saturate(140%);
+  animation: ios-aurora 22s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Darkens toward the bottom, so what's written there reads, and the edge meets the page. */
+html.ios .ios-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to bottom, rgb(8 6 11 / 0.08), transparent 45%, rgb(8 6 11 / 0.3)),
+    radial-gradient(120% 60% at 50% 0%, transparent 60%, rgb(8 6 11 / 0.25));
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.08);
+  border-radius: inherit;
+}
+
+@keyframes ios-aurora {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(14deg) scale(1.12) translate(3%, -2%);
+  }
+  100% {
+    transform: rotate(-10deg) scale(1.05) translate(-3%, 3%);
+  }
+}
+
+html.ios .ios-hero h1 {
+  color: var(--hero-fg);
+  font-size: 30px;
+  text-wrap: balance;
+}
+
+html.ios .ios-hero .muted {
+  color: var(--hero-fg2);
+}
+
+/* Cards on the aurora are clear glass. */
+html.ios .ios-hero .glass {
+  background: rgb(16 10 20 / 0.58);
+  border: 0.5px solid rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+/* ---- Buttons ----
+     .primary   the screen's one action: a gradient capsule
+     (plain)    a filled capsule; clear glass on the hero
+     .quiet     tinted text, as iOS's plain buttons
+     .danger    destructive red */
+.ios button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: var(--ios-s2);
+  color: var(--ios-fg);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: none;
+  touch-action: manipulation;
+  transition:
+    transform 380ms var(--ios-spring),
+    background-color 160ms ease,
+    opacity 160ms ease;
+}
+
+/* Pressed, a button gives a little, as iOS controls do. Not the compact ticket's opener: its
+   tap area is the whole strip, which a transform would shrink to the button mid-press. */
+.ios button:active:not(:disabled):not(.open-btn) {
+  transform: scale(0.96);
+  transition-duration: 90ms, 160ms, 160ms;
+}
+
+.ios button:disabled {
+  opacity: 0.4;
+}
+
+.ios button.primary {
+  min-height: 52px;
+  padding: 0 24px;
+  background: var(--ios-gradient);
+  color: var(--ios-on-accent);
+  font-size: var(--t-md);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.35),
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 8px 20px -8px rgb(255 45 149 / 0.65);
+}
+
+.ios button.quiet {
+  padding: 0 12px;
+  background: transparent;
+  color: var(--ios-accent);
+}
+
+.ios button.danger,
+.ios button.quiet.danger {
+  color: var(--ios-bad);
+}
+
+/* Clear glass on the aurora, as CertPrep's controls over its hero. */
+html.ios .ios-hero button:not(.primary):not(.quiet) {
+  background: rgb(255 255 255 / 0.14);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.12);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+}
+
+html.ios .ios-hero button.quiet {
+  color: #ffd3ea;
+}
+
+/* A button with an icon: the icon and its words centred side by side. A gap, not a margin, so
+   an icon-only button keeps its icon centred. */
+.ios button:has(> .ios-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.ios :focus-visible {
+  outline: 2px solid var(--ios-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Text fields ---- */
+.ios input[type="text"],
+.ios input[type="url"],
+.ios input[type="password"] {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 12px;
+  background: var(--ios-s2);
+  box-shadow: none;
+  font-size: var(--t-md);
+  caret-color: var(--ios-accent);
+}
+
+html.ios .ios-hero input[type="text"],
+html.ios .ios-hero input[type="password"] {
+  background: rgb(8 4 12 / 0.4);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.ios input[type="text"]:focus,
+.ios input[type="url"]:focus,
+.ios input[type="password"]:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px rgb(255 79 167 / 0.7);
+}
+
+.ios input::placeholder {
+  color: var(--ios-fg3);
+  /* A link field's typed text is monospaced; its prompt is ordinary words. */
+  font-family: var(--font);
+  letter-spacing: -0.01em;
+}
+
+/* ---- Switches ----
+   On/off settings are iOS switches: still checkboxes underneath, for VoiceOver and the code
+   that binds them. */
+.ios input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgb(120 120 128 / 0.36);
+  cursor: pointer;
+  transition: background-color 250ms ease;
+}
+
+.ios input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.15),
+    0 3px 1px rgb(0 0 0 / 0.06);
+  transition:
+    transform 420ms var(--ios-spring),
+    width 240ms var(--ios-spring);
+}
+
+.ios input[type="checkbox"]:checked {
+  background: var(--ios-accent-fill);
+}
+
+.ios input[type="checkbox"]:checked::before {
+  transform: translateX(20px);
+}
+
+/* The thumb stretches while it's held, as iOS's does. */
+.ios input[type="checkbox"]:active:not(:disabled)::before {
+  width: 33px;
+}
+
+.ios input[type="checkbox"]:checked:active:not(:disabled)::before {
+  transform: translateX(14px);
+}
+
+.ios input[type="checkbox"]:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Choices are selection circles with a check. */
+.ios input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1.5px solid var(--ios-fg3);
+  background: transparent center / 14px no-repeat;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    transform 380ms var(--ios-spring);
+}
+
+.ios input[type="radio"]:checked {
+  border-color: var(--ios-accent-fill);
+  background-color: var(--ios-accent-fill);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.ios input[type="radio"]:active {
+  transform: scale(0.9);
+}
+
+/* ---- Progress: a capsule meter ---- */
+.ios .bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+
+.ios .bar > span {
+  border-radius: 999px;
+  background: var(--ios-gradient);
+  box-shadow: none;
+  transition: width 320ms var(--ios-spring);
+}
+
+/* ---- Dialogs are sheets: up from the bottom. No grabber: they close with their buttons, not
+   by dragging. (The web view sits above the keyboard, so a sheet with a field rises with it;
+   see Keyboard.swift.) ---- */
+html.ios dialog[open] {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  /* As tall as what it holds (a grid dialog would otherwise stretch to its max-height). */
+  height: auto;
+  max-height: calc(100% - env(safe-area-inset-top) - 24px);
+  align-content: start;
+  margin: 0;
+  padding: 24px calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom))
+    calc(20px + env(safe-area-inset-left));
+  overflow-y: auto;
+  border: none;
+  border-top: 0.5px solid var(--ios-sep-strong);
+  border-radius: var(--ios-r-sheet) var(--ios-r-sheet) 0 0;
+  background: var(--ios-s1);
+  color: var(--ios-fg);
+  box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.8);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  animation: ios-sheet-in 560ms var(--ios-spring) both;
+}
+
+html.ios dialog::backdrop {
+  background: rgb(0 0 0 / 0.45);
+  animation: ios-fade-in 260ms ease both;
+}
+
+@keyframes ios-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes ios-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- Lists come in as they appear ---- */
+@starting-style {
+  .ios .ios-enter {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+.ios .ios-enter {
+  transition:
+    opacity 300ms ease,
+    transform 520ms var(--ios-spring);
+}
+
+/* ---- Switching tabs: the content cross-fades with a slight rise ---- */
+::view-transition-old(ios-content) {
+  animation: 140ms ease both ios-vt-out;
+}
+
+::view-transition-new(ios-content) {
+  animation: 340ms var(--ios-spring) both ios-vt-in;
+}
+
+@keyframes ios-vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ios-vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* The icon element (lib/ios/Icon.svelte) */
+.ios-icon {
+  display: inline-block;
+  flex: none;
+}

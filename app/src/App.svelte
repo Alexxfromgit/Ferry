@@ -8,6 +8,7 @@
     app,
     init,
     isAndroid,
+    isIos,
     isMobile,
     navigate,
     receive,
@@ -26,15 +27,17 @@
   import Splash from "./lib/Splash.svelte";
   import { motion } from "./lib/motion";
   import { listen } from "@tauri-apps/api/event";
-  import { canGoBack, endPreview, goBack, onBack, previewBack, watchDialogs } from "./lib/back.svelte";
+  import { canGoBack, dialogOpen, endPreview, goBack, onBack, previewBack, watchDialogs } from "./lib/back.svelte";
   import { haptic } from "./lib/haptics";
   import Icon from "./lib/m3/Icon.svelte";
   import Navigation from "./lib/m3/Navigation.svelte";
   import Snackbar from "./lib/m3/Snackbar.svelte";
   import TopAppBar from "./lib/m3/TopAppBar.svelte";
   import type { NavItem } from "./lib/m3/nav";
-  import { onPageScroll, page, resetPageScroll, WIDE } from "./lib/m3/page.svelte";
+  import { onPageScroll, page, resetPageScroll, WIDE } from "./lib/page.svelte";
   import { installRipples } from "./lib/m3/ripple";
+  import IosIcon from "./lib/ios/Icon.svelte";
+  import { chromeSender, tabView } from "./lib/ios/chrome";
 
 
   onMount(() => {
@@ -148,6 +151,10 @@
     return () => query.removeEventListener("change", changed);
   });
 
+  function scrolled(el: HTMLElement) {
+    onPageScroll(el.scrollTop, el.scrollHeight - el.clientHeight);
+  }
+
   // Each destination opens at its top.
   $effect(() => {
     void app.view;
@@ -156,8 +163,12 @@
   });
 
   $effect(() => {
-    if (!isAndroid()) return;
-    const stopRipples = installRipples();
+    if (isAndroid()) return installRipples();
+  });
+
+  $effect(() => {
+    if (!isMobile()) return;
+    // Android's Back closes open dialogs; the iPhone's tab bar steps aside for them.
     const stopDialogs = watchDialogs();
     // Switches and radio buttons tick as they change.
     const tick = (e: Event) => {
@@ -166,7 +177,6 @@
     };
     document.addEventListener("change", tick);
     return () => {
-      stopRipples();
       stopDialogs();
       document.removeEventListener("change", tick);
     };
@@ -195,6 +205,45 @@
   });
 
   const reachIcon = $derived(reach.level === "on" ? "public" : reach.level === "local" ? "wifi" : "cloud_off");
+
+  // ---- iPhone: native Liquid Glass tab bar over an iOS-styled page ----
+
+  const sendChrome = chromeSender((chrome) => api.setChrome(chrome));
+
+  $effect(() => {
+    if (!isIos()) return;
+    sendChrome({
+      view: app.view,
+      badges: tabs
+        .filter((tab) => badges[tab.id].n > 0)
+        .map((tab) => ({ view: tab.id, count: compactCount(badges[tab.id].n), text: badgeText(badges[tab.id]) })),
+      // Out of the way of the intro, the camera and the page's own dialogs.
+      visible: !splashing() && !receive.scanning && !dialogOpen(),
+      minimized: !page.extended,
+    });
+  });
+
+  $effect(() => {
+    if (!isIos()) return;
+    const stop = listen<string>("ferry-tab", ({ payload }) => {
+      const view = tabView(payload);
+      if (!view) return;
+      // The open tab, tapped again, goes back to its top, as iPhone tabs do.
+      if (view === app.view) scroller?.scrollTo({ top: 0, behavior: "smooth" });
+      else navigate(view);
+    });
+    return () => void stop.then((unlisten) => unlisten());
+  });
+
+  // WebKit on iOS shows :active (the buttons' press) only on pages that listen for touches.
+  $effect(() => {
+    if (!isIos()) return;
+    const press = () => {};
+    document.addEventListener("touchstart", press, { passive: true });
+    return () => document.removeEventListener("touchstart", press);
+  });
+
+  const iosReachIcon = $derived(reach.level === "on" ? "globe" : reach.level === "local" ? "wifi" : "cloud-off");
 </script>
 
 <!-- Neon light streaks behind the glass, after the app icon's backdrop. -->
@@ -240,7 +289,7 @@
         {/snippet}
       </Navigation>
     {/if}
-    <main class="m3-main" bind:this={scroller} onscroll={(e) => onPageScroll(e.currentTarget.scrollTop)}>
+    <main class="m3-main" bind:this={scroller} onscroll={(e) => scrolled(e.currentTarget)}>
       <TopAppBar
         title={tabs.find((t) => t.id === app.view)?.label ?? ""}
         scrolled={page.scrolled}
@@ -282,6 +331,44 @@
     {/if}
   </div>
   <Snackbar aboveFab={app.view === "send"} />
+{:else if isIos()}
+  <div class="ios-shell" inert={splashing()}>
+    <!-- The navigation bar: clear over the page's top, then a blurred material with the tab's
+         name once the page's own title has scrolled under it. -->
+    <header class="ios-bar" class:scrolled={page.scrolled} class:collapsed={page.collapsed}>
+      <span class="ios-bar-title" aria-hidden="true">{tabs.find((t) => t.id === app.view)?.label}</span>
+      <button
+        class="ios-reach"
+        data-level={reach.level}
+        aria-label={reach.text}
+        onclick={() => toast(reach.text)}
+      >
+        <IosIcon name={iosReachIcon} size={17} />
+      </button>
+    </header>
+    <main class="ios-main" bind:this={scroller} onscroll={(e) => scrolled(e.currentTarget)}>
+      {#if updates.info?.readyVersion && app.view !== "settings"}
+        <div class="update-banner" role="status">
+          <span>Ferry {updates.info.readyVersion} is ready to install.</span>
+          <button onclick={viewUpdate}>View update</button>
+        </div>
+      {/if}
+      {#if app.view === "send"}
+        <SendView />
+      {:else if app.view === "receive"}
+        <ReceiveView />
+      {:else}
+        <SettingsView />
+      {/if}
+    </main>
+  </div>
+  {#if app.toast}
+    {#key app.toast}
+      <div class="ios-toast" class:error={app.toast.error} role={app.toast.error ? "alert" : "status"}>
+        {app.toast.text}
+      </div>
+    {/key}
+  {/if}
 {:else}
 <div
   class="shell"
@@ -512,6 +599,169 @@
       opacity: 0;
       transform: scale(0.92);
     }
+  }
+
+  /* ---- iPhone (ios.css has the skin's tokens) ---- */
+  /* The Send and Receive heroes carry the colour instead of the neon streaks. */
+  :global(.ios) .backdrop {
+    display: none;
+  }
+
+  .ios-shell {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+  }
+
+  .ios-main {
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    /* Under the clear navigation bar at the top, and clear of the floating tab bar below. */
+    padding: calc(env(safe-area-inset-top) + var(--ios-bar-h)) calc(var(--ios-gutter) + env(safe-area-inset-right))
+      calc(env(safe-area-inset-bottom) + var(--ios-tab-room)) calc(var(--ios-gutter) + env(safe-area-inset-left));
+    view-transition-name: ios-content;
+  }
+
+  .ios-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: calc(env(safe-area-inset-top) + var(--ios-bar-h));
+    padding: env(safe-area-inset-top) calc(var(--ios-gutter) + env(safe-area-inset-right)) 0
+      calc(var(--ios-gutter) + env(safe-area-inset-left));
+    pointer-events: none;
+  }
+
+  /* iOS 26's scroll edge effect: the page blurs and darkens as it slides under the bar,
+     fading out below it rather than ending at a line. */
+  .ios-bar::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 -18px;
+    z-index: -1;
+    background: linear-gradient(to bottom, rgb(8 6 11 / 0.82), rgb(8 6 11 / 0.55) 70%, transparent);
+    backdrop-filter: blur(16px) saturate(160%);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent);
+    opacity: 0;
+    transition: opacity 220ms ease;
+  }
+
+  .ios-bar.scrolled::before {
+    opacity: 1;
+  }
+
+  .ios-bar-title {
+    grid-column: 2;
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    opacity: 0;
+    transform: translateY(6px);
+    transition:
+      opacity 200ms ease,
+      transform 320ms var(--ios-spring);
+  }
+
+  .ios-bar.collapsed .ios-bar-title {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Reachability, as a small glass button: green from anywhere, gold on this network only.
+     A 44pt target around a 36pt circle; the icon centred in it (not as an icon beside words,
+     which ios.css lays out with a gap). */
+  :global(.ios) .ios-reach {
+    grid-column: 3;
+    justify-self: end;
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    place-items: center;
+    gap: 0;
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+    margin-right: -4px;
+    padding: 0;
+    border-radius: 50%;
+    background: transparent;
+    pointer-events: auto;
+    color: var(--ios-fg3);
+  }
+
+  .ios-reach::before {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    z-index: -1;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 0.1);
+    box-shadow:
+      inset 0 0 0 0.5px rgb(255 255 255 / 0.18),
+      inset 0 1px 0 rgb(255 255 255 / 0.1);
+    backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+  }
+
+  .ios-reach :global(.ios-icon) {
+    display: block;
+  }
+
+  .ios-reach[data-level="on"] {
+    color: var(--ios-ok);
+  }
+
+  .ios-reach[data-level="local"] {
+    color: var(--ios-warn);
+  }
+
+  .ios-toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + var(--ios-tab-room) - 8px);
+    z-index: 6;
+    width: max-content;
+    max-width: calc(100% - 2 * var(--ios-gutter));
+    padding: 12px 18px;
+    border-radius: 22px;
+    background: rgb(44 36 48 / 0.78);
+    border: 0.5px solid rgb(255 255 255 / 0.14);
+    box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.8);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    transform: translateX(-50%);
+    animation: ios-toast-in 520ms var(--ios-spring) both;
+  }
+
+  .ios-toast.error {
+    color: #ffd0d8;
+    background: rgb(90 22 40 / 0.8);
+  }
+
+  @keyframes ios-toast-in {
+    from {
+      opacity: 0;
+      transform: translateX(-50%) translateY(16px) scale(0.94);
+    }
+  }
+
+  .ios-main .update-banner {
+    border-radius: var(--ios-r-l);
+    background: var(--ios-s1);
+    border: 1px solid var(--ios-sep);
   }
 
   /* ---- Desktop, tray panel and iPhone ---- */

@@ -104,11 +104,13 @@ const fakeQr = (() => {
 
 // ?empty starts with nothing shared or downloaded; ?slow makes starting take 2 seconds, longer
 // than the startup intro.
-// ?mobile previews the phone build (Android); ?panel the Windows tray panel (view it at 420×680).
+// ?mobile previews the phone build (Android; ?platform=ios the iPhone's, view it at 402×874);
+// ?panel the Windows tray panel (view it at 420×680).
 const params = new URLSearchParams(location.search);
 const empty = params.has("empty");
 const slow = params.has("slow");
-const mobile = params.has("mobile");
+const ios = params.get("platform") === "ios";
+const mobile = params.has("mobile") || ios;
 
 const status = {
   nodeId: hex(9),
@@ -178,7 +180,7 @@ export function installDevPreview() {
           return !mobile;
         case "app_info":
           return mobile
-            ? { platform: "android", mobile: true, distribution: "direct" }
+            ? { platform: ios ? "ios" : "android", mobile: true, distribution: ios ? "appstore" : "direct" }
             : { platform: "windows", mobile: false, distribution: "desktop" };
         case "saved_downloads":
           return {
@@ -217,7 +219,7 @@ export function installDevPreview() {
             }, 250);
           });
         case "update_info":
-          return { version, support: "unavailable", autoCheck: true, readyVersion: null };
+          return { version, support: ios ? "appStore" : "unavailable", autoCheck: true, readyVersion: null };
         case "take_pending_links":
           return [];
         case "set_share_password": {
@@ -242,6 +244,9 @@ export function installDevPreview() {
             connection: "direct",
             },
           };
+        case "set_chrome":
+          drawChrome((args as { chrome: PreviewChrome }).chrome);
+          return null;
         default:
           return null;
       }
@@ -267,4 +272,60 @@ export function installDevPreview() {
       ],
     });
   }, 500);
+}
+
+interface PreviewChrome {
+  view: string;
+  badges: { view: string; count: string; text: string }[];
+  visible: boolean;
+  minimized: boolean;
+}
+
+/** The iPhone's tab bar is native (SwiftUI), so a browser has none: this draws a stand-in
+ *  for screenshots. It looks like the real one but isn't it; check the simulator for that. */
+function drawChrome(chrome: PreviewChrome) {
+  let bar = document.getElementById("preview-chrome");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "preview-chrome";
+    bar.setAttribute("aria-hidden", "true");
+    document.body.append(bar);
+    const style = document.createElement("style");
+    style.textContent = `
+      #preview-chrome { position: fixed; left: 50%; bottom: 22px; z-index: 50; display: flex;
+        padding: 4px; border-radius: 999px; transform: translateX(-50%);
+        background: rgb(40 34 44 / 0.55); backdrop-filter: blur(14px) saturate(180%);
+        -webkit-backdrop-filter: blur(14px) saturate(180%);
+        box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.25), inset 0 1px 0 rgb(255 255 255 / 0.18),
+          0 10px 30px -10px rgb(0 0 0 / 0.7);
+        font: 600 10px -apple-system, system-ui, sans-serif; transition: opacity 200ms, transform 300ms; }
+      #preview-chrome.hidden { opacity: 0; transform: translateX(-50%) translateY(28px); pointer-events: none; }
+      #preview-chrome button { all: unset; position: relative; display: grid; place-items: center;
+        width: 78px; height: 54px; border-radius: 999px; color: #f7f1f6; cursor: pointer; }
+      #preview-chrome.min button { width: 52px; height: 44px; }
+      #preview-chrome.min small { display: none; }
+      #preview-chrome button.on { color: #ff2d95; background: rgb(255 255 255 / 0.12); }
+      #preview-chrome i { font-style: normal; font-size: 19px; line-height: 1; }
+      #preview-chrome b { position: absolute; top: 4px; right: 18px; min-width: 18px; height: 18px;
+        border-radius: 9px; background: #ff2d95; color: #fff; font-size: 11px; line-height: 18px;
+        text-align: center; }`;
+    document.head.append(style);
+  }
+  bar.classList.toggle("hidden", !chrome.visible);
+  bar.classList.toggle("min", chrome.minimized);
+  const tabs = [
+    ["send", "Send", "➤"],
+    ["receive", "Receive", "⇩"],
+    ["settings", "Settings", "⚙"],
+  ];
+  bar.replaceChildren(
+    ...tabs.map(([view, title, glyph]) => {
+      const button = document.createElement("button");
+      button.className = view === chrome.view ? "on" : "";
+      const badge = chrome.badges.find((b) => b.view === view);
+      button.innerHTML = `<i>${glyph}</i><small>${title}</small>${badge ? `<b>${badge.count}</b>` : ""}`;
+      button.onclick = () => void emit("ferry-tab", view);
+      return button;
+    }),
+  );
 }

@@ -34,6 +34,11 @@ export function onBack(close: () => void, target?: Entry["target"]): () => void 
     });
 }
 
+/** One of the page's <dialog>s is open (once `watchDialogs` is watching). */
+export function dialogOpen(): boolean {
+  return dialogs.length > 0;
+}
+
 export function canGoBack(): boolean {
   return stack.length > 0 || dialogs.length > 0;
 }

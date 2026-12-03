@@ -4,7 +4,7 @@
   import { open } from "./dialogs";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import { app, isAndroid, isMobile, setPinned, setShareLayout, share, shareFromPhone, type ShareLayout } from "./store.svelte";
+  import { app, isAndroid, isIos, isMobile, setPinned, setShareLayout, share, shareFromPhone, type ShareLayout } from "./store.svelte";
   import { bytes, exactCount } from "./format";
   import { onBack } from "./back.svelte";
   import { motion } from "./motion";
@@ -13,11 +13,12 @@
   import Fab from "./m3/Fab.svelte";
   import Icon from "./m3/Icon.svelte";
   import SegmentedButton from "./m3/SegmentedButton.svelte";
-  import { page } from "./m3/page.svelte";
+  import { page } from "./page.svelte";
+  import IosIcon from "./ios/Icon.svelte";
 
-  /** Android's list motion: items slide in and out, and the rest move over. Elsewhere the
+  /** Phones' list motion: items slide in and out, and the rest move over. On computers the
    *  lists change in place, as before. */
-  const listMotion = $derived(isAndroid() ? motion(300) : 0);
+  const listMotion = $derived(isMobile() ? motion(300) : 0);
 
   const layouts: { value: ShareLayout; label: string; icon: "view_agenda" | "view_list"; title: string }[] = [
     { value: "tickets", label: "Tickets", icon: "view_agenda", title: "Full tickets" },
@@ -84,7 +85,7 @@
   );
 </script>
 
-<section class="dock" aria-label="Share files">
+<section class="dock" class:ios-hero={isIos()} aria-label="Share files">
   {#if isMobile()}
     <h1>Send files straight from this phone</h1>
     <p class="muted lede">
@@ -129,8 +130,10 @@
         </div>
       {:else}
       <div class="buttons">
-        <button class="primary" onclick={() => pick(false)}>Choose files</button>
-        <button onclick={() => pick(true)}>Choose a folder</button>
+        <button class="primary" onclick={() => pick(false)}>
+          {#if isIos()}<IosIcon name="file-plus" />{/if}Choose files
+        </button>
+        <button onclick={() => pick(true)}>{#if isIos()}<IosIcon name="folder-plus" />{/if}Choose a folder</button>
       </div>
       {/if}
       {#if app.panel && !app.pinned}
@@ -235,6 +238,88 @@
 {/if}
 
 <style>
+  /* ---- iPhone: the choice of files is the hero's; the shares follow as cards ---- */
+  :global(.ios) .lede {
+    margin: 8px 0 20px;
+    font-size: var(--t-sm);
+  }
+
+  /* Under the hero, whose glass cards rule would otherwise frame the pier (it is .glass). */
+  :global(.ios .ios-hero) .pier {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :global(.ios .ios-hero) .pier.busy {
+    padding: 16px;
+    border-radius: var(--ios-r-l);
+    background: rgb(16 10 20 / 0.58);
+    box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  :global(.ios) .buttons {
+    display: grid;
+    gap: 10px;
+  }
+
+  :global(.ios) .list-head {
+    margin-bottom: 14px;
+  }
+
+  /* Tickets / Compact: an iOS segmented control. */
+  :global(.ios) .layout {
+    gap: 0;
+    padding: 2px;
+    border: none;
+    border-radius: 9px;
+    background: rgb(118 118 128 / 0.24);
+  }
+
+  :global(.ios) .layout button {
+    min-height: 30px;
+    padding: 0 12px;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ios-fg);
+    font-size: 13px;
+    font-weight: 600;
+    transition:
+      background-color 220ms ease,
+      box-shadow 220ms ease;
+  }
+
+  :global(.ios) .layout button[aria-pressed="true"] {
+    border: none;
+    background: rgb(99 99 102 / 0.9);
+    box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+  }
+
+  :global(.ios) .empty.glass {
+    gap: 16px;
+    padding: 16px;
+    border-radius: var(--ios-r-l);
+    font-size: var(--t-sm);
+  }
+
+  :global(.ios) .empty img {
+    width: 64px;
+    height: 64px;
+    border-radius: 15px;
+    box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12);
+  }
+
+  :global(.ios) .strips,
+  :global(.ios) .tickets {
+    gap: 14px;
+  }
+
   /* ---- Android ---- */
   /* The FAB makes tickets from files; the pier holds only the folder button, or the copy's
      progress in a card while one is under way. */

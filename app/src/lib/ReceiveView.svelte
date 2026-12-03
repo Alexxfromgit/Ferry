@@ -11,6 +11,7 @@
     checkLink,
     clearPreview,
     isAndroid,
+    isIos,
     isMobile,
     openTicket,
     receive,
@@ -22,6 +23,7 @@
   import { onBack } from "./back.svelte";
   import { motion } from "./motion";
   import Icon from "./m3/Icon.svelte";
+  import IosIcon from "./ios/Icon.svelte";
 
   let settingsDir = $state("");
 
@@ -29,12 +31,11 @@
     api.getSettings().then((s) => (settingsDir = s.downloadDir));
   });
 
-  let scanning = $state(false);
-
-  /** Scan a share QR code with the phone camera, then check the link it holds. */
+  /** Scan a share QR code with the phone camera, then check the link it holds. The camera
+   *  covers the page meanwhile (the iPhone's tab bar steps aside for it). */
   async function scanQr() {
-    if (scanning) return;
-    scanning = true;
+    if (receive.scanning) return;
+    receive.scanning = true;
     try {
       const { Format, checkPermissions, requestPermissions, scan } = await import(
         "@tauri-apps/plugin-barcode-scanner"
@@ -55,7 +56,7 @@
       // Backing out of the scanner is not an error worth showing.
       if (!/cancel/i.test(message(err))) receive.problem = { title: "Couldn't scan the code.", detail: message(err) };
     } finally {
-      scanning = false;
+      receive.scanning = false;
     }
   }
 
@@ -102,10 +103,10 @@
     if (cardOpen && isAndroid()) return onBack(clearPreview, () => card);
   });
 
-  const listMotion = $derived(isAndroid() ? motion(300) : 0);
+  const listMotion = $derived(isMobile() ? motion(300) : 0);
 </script>
 
-<section class="intake" aria-label="Open a ticket">
+<section class="intake" class:ios-hero={isIos()} aria-label="Open a ticket">
   <h1>Receive files someone sent you</h1>
   <p class="muted lede">
     {isMobile()
@@ -114,9 +115,10 @@
   </p>
 
   {#if isMobile()}
-    <button class="primary scan" onclick={scanQr} disabled={scanning || receive.checking}>
+    <button class="primary scan" onclick={scanQr} disabled={receive.scanning || receive.checking}>
       {#if isAndroid()}<Icon name="qr_code_scanner" />{/if}
-      {scanning ? "Opening camera…" : "Scan QR code"}
+      {#if isIos()}<IosIcon name="scan-qr-code" />{/if}
+      {receive.scanning ? "Opening camera…" : "Scan QR code"}
     </button>
   {/if}
 
@@ -138,7 +140,7 @@
       spellcheck="false"
       autocomplete="off"
     />
-    <button class:primary={!receive.preview} type="submit" disabled={receive.checking || !receive.link.trim()}>
+    <button class:primary={!receive.preview && !isIos()} type="submit" disabled={receive.checking || !receive.link.trim()}>
       Check link
     </button>
     <button
@@ -148,6 +150,7 @@
       disabled={receive.checking || receive.openingTicket}
     >
       {#if isAndroid()}<Icon name="folder_open" size={18} />{/if}
+      {#if isIos()}<IosIcon name="ticket" />{/if}
       Open ticket file
     </button>
   </form>
@@ -156,6 +159,7 @@
     {#key receive.lockedLink}
       <form class="unlock glass" onsubmit={unlock} bind:this={card}>
         {#if isAndroid()}<span class="card-icon"><Icon name="lock" /></span>{/if}
+        {#if isIos()}<span class="ios-tile"><IosIcon name="lock" size={18} /></span>{/if}
         <label for="share-password">This share is protected. Enter the password the sender gave you.</label>
         <div class="paste">
           <input id="share-password" name="password" type="password" autocomplete="off" bind:this={passwordInput} required />
@@ -231,6 +235,76 @@
 </section>
 
 <style>
+  /* ---- iPhone: opening a ticket is the hero's; the downloads follow as a grouped list ---- */
+  :global(.ios) .lede {
+    margin: 8px 0 20px;
+    font-size: var(--t-sm);
+  }
+
+  :global(.ios) .scan {
+    margin-bottom: 12px;
+  }
+
+  :global(.ios) .paste {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  :global(.ios) .paste input {
+    flex-basis: 100%;
+  }
+
+  :global(.ios) .paste button {
+    flex: 1;
+  }
+
+  :global(.ios) .unlock,
+  :global(.ios) .problem,
+  :global(.ios) .preview {
+    margin-top: 14px;
+    padding: 16px;
+    border-radius: var(--ios-r-l);
+  }
+
+  :global(.ios) .problem {
+    box-shadow: inset 3px 0 0 var(--ios-bad);
+  }
+
+  :global(.ios) .preview header {
+    font-family: var(--display);
+    font-size: var(--t-md);
+    font-weight: 750;
+  }
+
+  :global(.ios) .preview header > :last-child {
+    font-variant-numeric: tabular-nums;
+    color: var(--hero-fg2);
+  }
+
+  :global(.ios) .go {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  :global(.ios) .go .primary {
+    flex: 1;
+  }
+
+  :global(.ios) .conn {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+
+  :global(.ios) h2 {
+    margin-bottom: 12px;
+  }
+
+  :global(.ios) .downloads {
+    padding: 0 16px;
+    border-radius: var(--ios-r-l);
+  }
+
   /* ---- Android ---- */
   :global(.m3) .scan {
     display: flex;

@@ -3,13 +3,13 @@
 import { invoke } from "@tauri-apps/api/core";
 
 /** What a haptic marks: a small step (a toggle, a tab), something done (a share made, a
- *  download finished, a link copied), or something refused (an error). Android plays the
- *  matching system feedback, so it follows the phone's touch-feedback setting. */
+ *  download finished, a link copied), or something refused (an error). The phone plays the
+ *  matching system feedback, so it follows its own touch-feedback setting. */
 export type HapticKind = "tick" | "confirm" | "reject";
 
 let enabled = false;
 
-/** Only the Android build has haptics; set once the platform is known. */
+/** Only phones have haptics; set once the platform is known. */
 export function enableHaptics(on: boolean) {
   enabled = on;
 }

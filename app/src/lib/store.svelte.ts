@@ -80,6 +80,8 @@ export const receive = $state({
   problem: null as { title: string; detail: string } | null,
   dest: null as string | null,
   starting: false,
+  /** The phone's QR scanner is open, over the page. */
+  scanning: false,
 });
 
 function loadShareLayout(): ShareLayout {
@@ -445,12 +447,17 @@ export function isAndroid(): boolean {
   return app.info?.platform === "android";
 }
 
-/** Switch tabs. On Android the content cross-fades through, as M3 tabs do, where the WebView
- *  supports view transitions and motion isn't reduced. */
+/** iPhone draws its own skin (ios.css), keyed on `<html class="ios">`, under a native tab bar. */
+export function isIos(): boolean {
+  return app.info?.platform === "ios";
+}
+
+/** Switch tabs. On phones the content cross-fades through, as their own tabs do, where the
+ *  WebView supports view transitions and motion isn't reduced. */
 export function navigate(view: View) {
   if (app.view === view) return;
   const animate =
-    isAndroid() &&
+    isMobile() &&
     "startViewTransition" in document &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!animate) {
@@ -474,7 +481,8 @@ export function savedLocation(location: string): string {
 async function initRest() {
   app.info = await api.appInfo();
   globalThis.document?.documentElement.classList.toggle("m3", isAndroid());
-  enableHaptics(isAndroid());
+  globalThis.document?.documentElement.classList.toggle("ios", isIos());
+  enableHaptics(isMobile());
   if (isMobile()) app.view = "receive";
   if (isMobile()) {
     await listen("ferry-saved", () => void loadSaved());

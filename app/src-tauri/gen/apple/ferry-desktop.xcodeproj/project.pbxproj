@@ -84,7 +84,6 @@
 		441A16F11769A0836DF0A941 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
 		444C0FF6A8EBFD060D639796 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		44BA8319D7006077CBA1C54A /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
-		4601835752723E5D39E8AA38 /* android_ui.rs */ = {isa = PBXFileReference; path = android_ui.rs; sourceTree = "<group>"; };
 		57DC5F9E3895F79AE8097DE8 /* mobile_receive.rs */ = {isa = PBXFileReference; path = mobile_receive.rs; sourceTree = "<group>"; };
 		5E8F4FC9C9F4E855C2BC0229 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
 		601F94FBE353E7EC905D8A70 /* mobile_send.rs */ = {isa = PBXFileReference; path = mobile_send.rs; sourceTree = "<group>"; };
@@ -112,6 +111,7 @@
 		BA25AC193EAD705A08F633C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BE014A1CB4F5B00E4BB83AF8 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
 		D8CB1522058B32E16CB34DB4 /* ios_updates.rs */ = {isa = PBXFileReference; path = ios_updates.rs; sourceTree = "<group>"; };
+		E50596DC54C1F369B4177B34 /* phone_ui.rs */ = {isa = PBXFileReference; path = phone_ui.rs; sourceTree = "<group>"; };
 		EE08ED0A1CDF447F5423B0EF /* ferry-desktop_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "ferry-desktop_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		EEDF13D2134262E8EC79DFC6 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
@@ -256,7 +256,6 @@
 		BB0309EBDED4F6012BE152D3 /* src */ = {
 			isa = PBXGroup;
 			children = (
-				4601835752723E5D39E8AA38 /* android_ui.rs */,
 				A51A49DD0440387C03023BCE /* android_updates.rs */,
 				D8CB1522058B32E16CB34DB4 /* ios_updates.rs */,
 				B356542EEE82459F579738E4 /* lib.rs */,
@@ -264,6 +263,7 @@
 				57DC5F9E3895F79AE8097DE8 /* mobile_receive.rs */,
 				601F94FBE353E7EC905D8A70 /* mobile_send.rs */,
 				03C68B0B07AE7CD391B8D610 /* panel.rs */,
+				E50596DC54C1F369B4177B34 /* phone_ui.rs */,
 				9C60372CCDBDBEFBDEC413FE /* phone.rs */,
 				7B979E525C406CDE7B8C60FE /* updates.rs */,
 			);

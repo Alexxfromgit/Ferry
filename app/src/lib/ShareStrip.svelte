@@ -133,8 +133,10 @@
     backdrop-filter: none;
   }
 
-  .open-btn:hover:not(:disabled) {
-    background: transparent;
+  @media (hover: hover) {
+    .open-btn:hover:not(:disabled) {
+      background: transparent;
+    }
   }
 
   /* The whole strip opens the ticket; the switch and the copy button sit above this. */
@@ -144,8 +146,10 @@
     inset: 0;
   }
 
-  .strip:hover {
-    background: #fff;
+  @media (hover: hover) {
+    .strip:hover {
+      background: #fff;
+    }
   }
 
   .name {
@@ -255,9 +259,11 @@
     backdrop-filter: none;
   }
 
-  .copy:hover:not(:disabled) {
-    background: #f3e6ef;
-    border-color: #d8bfd0;
+  @media (hover: hover) {
+    .copy:hover:not(:disabled) {
+      background: #f3e6ef;
+      border-color: #d8bfd0;
+    }
   }
 
   /* Overall progress of everyone receiving, along the bottom edge. */

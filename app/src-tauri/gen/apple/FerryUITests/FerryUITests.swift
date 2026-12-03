@@ -148,6 +148,39 @@ final class FerryUITests: XCTestCase {
     capture("settings-updates")
   }
 
+  /// The native tab bar: each tab opens its page and shows as selected; scrolling down shrinks
+  /// it to icons, and the open tab tapped again goes back to the top.
+  func testTabBar() throws {
+    for (name, text) in [
+      ("Send", "Choose files"), ("Settings", "Connections"), ("Receive", "Scan QR code"),
+    ] {
+      tab(name).tap()
+      let page = app.webViews.descendants(matching: .any)[text].firstMatch
+      XCTAssert(page.waitForExistence(timeout: 10), "\(name) didn't open")
+      XCTAssert(tab(name).isSelected, "\(name) isn't shown as the open tab")
+    }
+
+    tab("Settings").tap()
+    // The page's large title, not the tab's own words.
+    let top = app.webViews.staticTexts["Settings"].firstMatch
+    XCTAssert(top.waitForExistence(timeout: 10))
+    let item = tab("Settings")
+    let expanded = item.frame.height
+    app.webViews.firstMatch.swipeUp()
+    app.webViews.firstMatch.swipeUp()
+    // Web elements exist off screen too: scrolled means the end is on screen, the title not.
+    let about = app.staticTexts["Ferry by Oleksandr Rubtsov"]
+    XCTAssert(settles { about.isHittable && !top.isHittable }, "Settings didn't scroll")
+    // The bar shrinks with a spring; give it time to settle.
+    let shrank = settles { item.frame.height < expanded }
+    capture("tab-bar-scrolled")
+    XCTAssert(shrank, "The tab bar didn't shrink on the way down (\(item.frame.height) of \(expanded))")
+
+    item.tap()
+    XCTAssert(settles { top.isHittable }, "Tapping the open tab didn't go back to the top")
+    capture("tab-bar-top")
+  }
+
   /// Pick photos, share them, and keep sharing while the other side downloads.
   func testSend() throws {
     tab("Send").tap()
@@ -379,6 +412,16 @@ final class FerryUITests: XCTestCase {
   /// A tab, whose label may carry a count ("Send 1").
   private func tab(_ name: String) -> XCUIElement {
     app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name) ")).firstMatch
+  }
+
+  /// Whether `condition` holds within `timeout` seconds, for things that animate into place.
+  private func settles(within timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
+    let deadline = Date.now.addingTimeInterval(timeout)
+    while !condition() {
+      if Date.now > deadline { return false }
+      usleep(200_000)
+    }
+    return true
   }
 
   private func env(_ name: String) -> String? {

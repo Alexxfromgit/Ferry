@@ -315,6 +315,47 @@
     }
   }
 
+  /* iPhone: rows of a grouped list, with small capsule actions. */
+  :global(.ios) .row {
+    gap: 10px;
+    padding: 14px 0;
+    border-bottom-color: var(--ios-sep);
+  }
+
+  :global(.ios) .name {
+    font-size: var(--t-md);
+    font-weight: 600;
+  }
+
+  :global(.ios) .pct {
+    font-family: var(--display);
+    font-size: 13px;
+    font-weight: 750;
+  }
+
+  :global(.ios) .detail,
+  :global(.ios) .rate {
+    font-size: 13px;
+  }
+
+  :global(.ios) .rate {
+    color: var(--ios-fg2);
+  }
+
+  :global(.ios) .actions {
+    gap: 8px;
+  }
+
+  :global(.ios) .actions button {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 15px;
+  }
+
+  :global(.ios) .actions button.quiet {
+    padding: 0 6px;
+  }
+
   [data-status="paused"] .bar > :global(span) {
     background: var(--ink-soft);
   }
