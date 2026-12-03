@@ -329,13 +329,13 @@
 
   :global(.ios) .pct {
     font-family: var(--display);
-    font-size: 13px;
+    font-size: var(--t-xs);
     font-weight: 750;
   }
 
   :global(.ios) .detail,
   :global(.ios) .rate {
-    font-size: 13px;
+    font-size: var(--t-xs);
   }
 
   :global(.ios) .rate {
@@ -347,9 +347,9 @@
   }
 
   :global(.ios) .actions button {
-    min-height: 36px;
-    padding: 0 14px;
-    font-size: 15px;
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: var(--t-sm);
   }
 
   :global(.ios) .actions button.quiet {

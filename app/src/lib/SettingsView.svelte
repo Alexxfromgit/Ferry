@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
+  import { backdropClick } from "./ios/sheet";
   import { onMount } from "svelte";
   import { writeText } from "@tauri-apps/plugin-clipboard-manager";
   import { open } from "./dialogs";
@@ -400,7 +401,7 @@
     bind:this={relayGuide}
     class="guide"
     aria-labelledby="guide-title"
-    onclick={(e) => e.target === relayGuide && relayGuide?.close()}
+    onclick={(e) => backdropClick(e, relayGuide) && relayGuide?.close()}
   >
     <h2 id="guide-title" tabindex="-1" bind:this={guideTitle}>Run your own relay</h2>
     <p class="muted">
@@ -451,7 +452,7 @@
   /* ---- iPhone: a large title over inset grouped cards ---- */
   :global(.ios) h1 {
     margin: 4px 0 18px;
-    font-size: 34px;
+    font-size: calc(34px * var(--ios-title));
     letter-spacing: -0.015em;
   }
 
@@ -475,7 +476,7 @@
   }
 
   :global(.ios) .hint {
-    font-size: 13px;
+    font-size: var(--t-xs);
     line-height: 1.35;
   }
 
@@ -543,9 +544,17 @@
     font-size: var(--t-xl);
   }
 
+  /* It sits in a line of text, so its 44-point target reaches past what shows. */
   :global(.ios) .version-tap {
+    position: relative;
     min-height: 0;
     font-family: var(--display);
+  }
+
+  :global(.ios) .version-tap::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc(50% - 22px));
   }
 
   :global(.ios) .links {
@@ -553,8 +562,13 @@
     gap: 4px;
   }
 
+  /* Three links of one kind, in the accent colour, as an iOS about screen's. */
   :global(.ios) .links button {
-    min-height: 36px;
+    border: none;
+    background: transparent;
+    color: var(--ios-accent);
+    font-weight: 600;
+    min-height: 44px;
     padding: 0 14px;
   }
 

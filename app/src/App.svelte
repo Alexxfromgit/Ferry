@@ -38,6 +38,8 @@
   import { installRipples } from "./lib/m3/ripple";
   import IosIcon from "./lib/ios/Icon.svelte";
   import { chromeSender, tabView } from "./lib/ios/chrome";
+  import { installSheets } from "./lib/ios/sheet";
+  import { followTextSize } from "./lib/ios/type";
 
 
   onMount(() => {
@@ -241,6 +243,18 @@
     const press = () => {};
     document.addEventListener("touchstart", press, { passive: true });
     return () => document.removeEventListener("touchstart", press);
+  });
+
+  // Dialogs behave as iOS sheets (swiped down, tapped around, slid away), and text follows
+  // the iPhone's text size.
+  $effect(() => {
+    if (!isIos()) return;
+    const sheets = installSheets();
+    const textSize = followTextSize();
+    return () => {
+      sheets();
+      textSize();
+    };
   });
 
   const iosReachIcon = $derived(reach.level === "on" ? "globe" : reach.level === "local" ? "wifi" : "cloud-off");
@@ -660,7 +674,8 @@
 
   .ios-bar-title {
     grid-column: 2;
-    font-size: 17px;
+    /* In the 44-point bar: it grows with the text size as far as titles do. */
+    font-size: calc(17px * var(--ios-title));
     font-weight: 600;
     letter-spacing: -0.01em;
     opacity: 0;
@@ -738,7 +753,7 @@
     box-shadow: 0 12px 32px -12px rgb(0 0 0 / 0.8);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
-    font-size: 15px;
+    font-size: var(--t-sm);
     font-weight: 600;
     line-height: 1.35;
     text-align: center;

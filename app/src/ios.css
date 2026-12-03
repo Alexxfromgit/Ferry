@@ -29,7 +29,8 @@ html.ios {
   /* Text */
   --ios-fg: #f7f1f6;
   --ios-fg2: #c2b3c3;
-  --ios-fg3: #8f7f92;
+  /* Tertiary text still reads at 4.5:1 on the lightest surface. */
+  --ios-fg3: #9e8ea1;
 
   /* Accent: Ferry's magenta, and a gradient for the one primary action */
   --ios-accent: #ff4fa7;
@@ -84,25 +85,44 @@ html.ios {
   /* Cards are filled, as on iOS; glass is for what floats. */
   --blur: none;
 
-  /* San Francisco, at iOS's text styles: footnote, subheadline, body, title 3, title 2, title 1 */
+  /* San Francisco, at iOS's text styles: footnote, subheadline, body, title 3, title 2, title 1.
+     They follow the person's text size: --ios-type is its ratio to the standard size
+     (lib/ios/type.ts). Titles grow less, as iOS's large titles do, so they still fit. */
   --font: -apple-system, system-ui, "SF Pro Text", sans-serif;
   --display: ui-rounded, -apple-system, system-ui, sans-serif;
-  --t-xs: 13px;
-  --t-sm: 15px;
-  --t-md: 17px;
-  --t-lg: 20px;
-  --t-xl: 22px;
-  --t-2xl: 28px;
+  --ios-text: var(--ios-type, 1);
+  --ios-title: min(var(--ios-type, 1), 1.35);
+  --t-xs: calc(13px * var(--ios-text));
+  --t-sm: calc(15px * var(--ios-text));
+  --t-md: calc(17px * var(--ios-text));
+  --t-lg: calc(20px * var(--ios-title));
+  --t-xl: calc(22px * var(--ios-title));
+  --t-2xl: calc(28px * var(--ios-title));
 
   font-family: var(--font);
   font-variation-settings: normal;
-  font-size: 17px;
+  font-size: var(--t-md);
   line-height: 1.35;
   letter-spacing: -0.01em;
   color: var(--ios-fg);
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   text-rendering: optimizeLegibility;
+}
+
+/* Increase Contrast (Settings › Accessibility › Display & Text Size): text, edges and the
+   accent stronger, and white labels on a deeper magenta (5:1 instead of about 3:1), as iOS's
+   own colours change. */
+@media (prefers-contrast: more) {
+  .ios {
+    --ios-fg2: #ddd3de;
+    --ios-fg3: #bfb0c1;
+    --ios-sep: rgb(255 255 255 / 0.22);
+    --ios-sep-strong: rgb(255 255 255 / 0.34);
+    --ios-accent: #ff85c2;
+    --ios-accent-fill: #d6006f;
+    --ios-gradient: linear-gradient(135deg, #a50c63, #d6006f 52%, #c8006a);
+  }
 }
 
 /* Recursive's axes don't apply to San Francisco; code is SF Mono. */
@@ -221,6 +241,11 @@ html.ios .ios-hero::after {
   border-radius: inherit;
 }
 
+/* Out of sight (lib/ios/hero.ts), the aurora holds still. */
+html.ios .ios-hero.ios-hero-idle::before {
+  animation-play-state: paused;
+}
+
 @keyframes ios-aurora {
   0% {
     transform: rotate(0deg) scale(1);
@@ -235,7 +260,7 @@ html.ios .ios-hero::after {
 
 html.ios .ios-hero h1 {
   color: var(--hero-fg);
-  font-size: 30px;
+  font-size: calc(30px * var(--ios-title));
   text-wrap: balance;
 }
 
@@ -470,9 +495,9 @@ html.ios .ios-hero input[type="password"] {
   transition: width 320ms var(--ios-spring);
 }
 
-/* ---- Dialogs are sheets: up from the bottom. No grabber: they close with their buttons, not
-   by dragging. (The web view sits above the keyboard, so a sheet with a field rises with it;
-   see Keyboard.swift.) ---- */
+/* ---- Dialogs are sheets: up from the bottom, with a grabber. They close as iOS sheets do,
+   pulled down or tapped around, and slide away (lib/ios/sheet.ts). The web view sits above the
+   keyboard, so a sheet with a field rises with it (Keyboard.swift). ---- */
 html.ios dialog[open] {
   position: fixed;
   inset: auto 0 0;
@@ -486,6 +511,8 @@ html.ios dialog[open] {
   padding: 24px calc(20px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom))
     calc(20px + env(safe-area-inset-left));
   overflow-y: auto;
+  /* Scrolled to its end, a sheet doesn't scroll the page behind it. */
+  overscroll-behavior: contain;
   border: none;
   border-top: 0.5px solid var(--ios-sep-strong);
   border-radius: var(--ios-r-sheet) var(--ios-r-sheet) 0 0;
@@ -494,12 +521,35 @@ html.ios dialog[open] {
   box-shadow: 0 -20px 60px -20px rgb(0 0 0 / 0.8);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  animation: ios-sheet-in 560ms var(--ios-spring) both;
+  /* Not held once it has played (no "forwards"): a drag and the closing slide move the sheet
+     through its transform. */
+  animation: ios-sheet-in 560ms var(--ios-spring) backwards;
 }
 
+/* The grabber says the sheet can be pulled down. */
+html.ios dialog[open]::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.28);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* The page behind clears as the sheet is pulled down (--sheet-pull, 0 to 1), and as it goes. */
 html.ios dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
-  animation: ios-fade-in 260ms ease both;
+  opacity: calc(1 - var(--sheet-pull, 0));
+  animation: ios-fade-in 260ms ease backwards;
+}
+
+html.ios dialog.ios-sheet-closing::backdrop {
+  opacity: 0;
+  transition: opacity 300ms ease;
 }
 
 @keyframes ios-sheet-in {
@@ -554,4 +604,11 @@ html.ios dialog::backdrop {
 .ios-icon {
   display: inline-block;
   flex: none;
+}
+
+/* An icon beside a button's words grows with them, as SF Symbols do with text (not the one in
+   the fixed reachability circle). */
+.ios button:not(.ios-reach) > .ios-icon {
+  width: calc(20px * min(var(--ios-text), 1.5));
+  height: calc(20px * min(var(--ios-text), 1.5));
 }

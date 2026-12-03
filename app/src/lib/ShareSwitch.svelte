@@ -81,19 +81,23 @@
   }
 
   /* iPhone: an iOS switch's size and spring, in the ticket's colours. */
+  /* A 44-point target around a switch of UISwitch's size, 51 by 31. */
   :global(.ios) .switch {
-    min-height: 36px;
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
   }
 
   :global(.ios) .track {
-    width: 46px;
-    height: 28px;
+    flex: none;
+    width: 51px;
+    height: 31px;
     background: #d9c6d2;
   }
 
   :global(.ios) .knob {
-    width: 24px;
-    height: 24px;
+    width: 27px;
+    height: 27px;
     transition: transform 420ms var(--ios-spring);
   }
 
@@ -102,7 +106,7 @@
   }
 
   :global(.ios) [aria-checked="true"] .knob {
-    transform: translateX(18px);
+    transform: translateX(20px);
   }
 
   .text {

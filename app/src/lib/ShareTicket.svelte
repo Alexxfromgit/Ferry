@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
+  import { backdropClick } from "./ios/sheet";
   import { save } from "./dialogs";
   import { api, message } from "./api";
   import { bytes, duration, formatCode, plural, shortId, shortPath } from "./format";
@@ -398,7 +399,7 @@
   class="qr-large"
   aria-label="QR code for {share.name}"
   autofocus={isIos()}
-  onclick={(e) => e.target === qrDialog && qrDialog?.close()}
+  onclick={(e) => backdropClick(e, qrDialog) && qrDialog?.close()}
 >
   {#if qr}
     <div class="qr-frame">{@html qr}</div>
@@ -414,7 +415,8 @@
      button borders away, which the outlined ones here need). */
   :global(.ios) .actions button,
   :global(.ios) .problem-actions button {
-    min-height: 36px;
+    min-height: 44px;
+    padding-inline: 16px;
     border-style: solid;
     border-width: 1px;
     border-radius: 999px;

@@ -177,10 +177,13 @@
   final class ChromeHost {
     let model = ChromeModel()
     private var host: UIHostingController<ChromeBar>?
+    private var statusBar: StatusBarTap?
 
     var installed: Bool { host != nil }
 
-    func install(in parent: UIViewController) {
+    /// Puts the bar over `parent`'s view; a tap on the status bar then scrolls the page, whose
+    /// own scroll view is `page`, to the top.
+    func install(in parent: UIViewController, page: UIScrollView?) {
       guard host == nil, let container = parent.view else { return }
       let host = UIHostingController(rootView: ChromeBar(model: model))
       host.sizingOptions = .intrinsicContentSize
@@ -206,11 +209,47 @@
       self.host = host
       // System sheets, pickers and alerts take Ferry's colour.
       container.window?.tintColor = .ferryMagenta
+      if let page {
+        statusBar = StatusBarTap(in: container, replacing: page) { [model] in
+          // As a tap on the open tab, without its bounce and haptic.
+          model.onSelect(model.selection)
+        }
+      }
     }
 
     func apply(_ args: ChromeArgs) {
       model.apply(args)
       host?.view.isUserInteractionEnabled = args.visible
+    }
+  }
+
+  /// A tap on the status bar scrolls to the top, as in any iOS app. iOS sends it to a scroll
+  /// view, but Ferry's page scrolls inside the web view (its content area), not the web view's
+  /// own scroll view; so the web view's gives the tap up, and a scroll view of one point, under
+  /// everything, takes it and passes it on instead of scrolling itself.
+  final class StatusBarTap: NSObject, UIScrollViewDelegate {
+    private let proxy = UIScrollView()
+    private let onTap: () -> Void
+
+    init(in container: UIView, replacing page: UIScrollView, onTap: @escaping () -> Void) {
+      self.onTap = onTap
+      super.init()
+      page.scrollsToTop = false
+      proxy.scrollsToTop = true
+      proxy.delegate = self
+      proxy.backgroundColor = .clear
+      proxy.showsVerticalScrollIndicator = false
+      proxy.frame = CGRect(x: 0, y: 0, width: container.bounds.width, height: 1)
+      proxy.autoresizingMask = [.flexibleWidth]
+      // Not at its top, or iOS would have nothing to ask it to do.
+      proxy.contentSize = CGSize(width: 1, height: 2)
+      proxy.contentOffset = CGPoint(x: 0, y: 1)
+      container.insertSubview(proxy, at: 0)
+    }
+
+    func scrollViewShouldScrollToTop(_ scrollView: UIScrollView) -> Bool {
+      onTap()
+      return false
     }
   }
 #endif

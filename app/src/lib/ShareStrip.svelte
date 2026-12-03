@@ -298,4 +298,10 @@
       justify-content: center;
     }
   }
+
+  /* iPhone: the copy button is a 44-point target. */
+  :global(.ios) .copy {
+    min-width: 44px;
+    min-height: 44px;
+  }
 </style>

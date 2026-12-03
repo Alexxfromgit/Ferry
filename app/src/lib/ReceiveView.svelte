@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
+  import { pauseOffscreen } from "./ios/hero";
   import { onMount } from "svelte";
   import { open } from "./dialogs";
   import { api, message } from "./api";
@@ -24,6 +25,9 @@
   import { motion } from "./motion";
   import Icon from "./m3/Icon.svelte";
   import IosIcon from "./ios/Icon.svelte";
+
+  /** The hero's aurora pauses out of sight (iPhone only; elsewhere there is none). */
+  const heroMotion = (node: HTMLElement) => (isIos() ? pauseOffscreen(node) : undefined);
 
   let settingsDir = $state("");
 
@@ -106,7 +110,7 @@
   const listMotion = $derived(isMobile() ? motion(300) : 0);
 </script>
 
-<section class="intake" class:ios-hero={isIos()} aria-label="Open a ticket">
+<section class="intake" class:ios-hero={isIos()} use:heroMotion aria-label="Open a ticket">
   <h1>Receive files someone sent you</h1>
   <p class="muted lede">
     {isMobile()

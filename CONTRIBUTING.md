@@ -125,7 +125,12 @@ What lives where:
   `<html class="ios">`; components branch on `isIos()` where the markup differs). The tab bar
   is native SwiftUI Liquid Glass over the web view (`FerryMobile/Chrome.swift`): the page
   sends what it shows with the `set_chrome` command, and taps come back as `ferry-tab` events.
-  In-page icons are Lucide, copied in by `node app/scripts/gen-ios-icons.ts`.
+  In-page icons are Lucide, copied in by `node --experimental-strip-types
+  app/scripts/gen-ios-icons.ts`. Dialogs are sheets that close by swiping, tapping around
+  them, or Escape, all through `close()` (`lib/ios/sheet.ts`). Text follows the phone's text
+  size through `--ios-type` (`lib/ios/type.ts`); write iOS font sizes with the `--t-*` tokens,
+  not pixels. Controls are 44-point targets, as Apple's guidelines ask. The iPhone app is
+  portrait only.
 - **Extensions** in `gen/apple`: `FerryLiveActivity` (Lock Screen and Dynamic Island) and
   `FerryShare` ("Ferry" in other apps' share sheets). They share an App Group with the app.
 - **Info.plist.** iOS keys go in `app/src-tauri/Info.ios.plist`, which Tauri merges into

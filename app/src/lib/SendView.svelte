@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
+  import { pauseOffscreen } from "./ios/hero";
   import { open } from "./dialogs";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
@@ -15,6 +16,9 @@
   import SegmentedButton from "./m3/SegmentedButton.svelte";
   import { page } from "./page.svelte";
   import IosIcon from "./ios/Icon.svelte";
+
+  /** The hero's aurora pauses out of sight (iPhone only; elsewhere there is none). */
+  const heroMotion = (node: HTMLElement) => (isIos() ? pauseOffscreen(node) : undefined);
 
   /** Phones' list motion: items slide in and out, and the rest move over. On computers the
    *  lists change in place, as before. */
@@ -85,7 +89,7 @@
   );
 </script>
 
-<section class="dock" class:ios-hero={isIos()} aria-label="Share files">
+<section class="dock" class:ios-hero={isIos()} use:heroMotion aria-label="Share files">
   {#if isMobile()}
     <h1>Send files straight from this phone</h1>
     <p class="muted lede">
@@ -274,31 +278,63 @@
   }
 
   /* Tickets / Compact: an iOS segmented control. */
+  /* Its segments are 44-point targets; the capsule track (36) and the pill under the chosen
+     one (32) are drawn inside them, the size of iOS 26's segmented control. */
   :global(.ios) .layout {
+    position: relative;
+    isolation: isolate;
     gap: 0;
-    padding: 2px;
+    padding: 0 2px;
     border: none;
-    border-radius: 9px;
+    background: none;
+  }
+
+  :global(.ios) .layout::before {
+    content: "";
+    position: absolute;
+    inset: 4px 0;
+    z-index: -2;
+    border-radius: 999px;
     background: rgb(118 118 128 / 0.24);
   }
 
   :global(.ios) .layout button {
-    min-height: 30px;
-    padding: 0 12px;
-    border-radius: 7px;
+    position: relative;
+    min-height: 44px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
     background: transparent;
     color: var(--ios-fg);
-    font-size: 13px;
+    font-size: var(--t-xs);
     font-weight: 600;
-    transition:
-      background-color 220ms ease,
-      box-shadow 220ms ease;
   }
 
-  :global(.ios) .layout button[aria-pressed="true"] {
-    border: none;
+  :global(.ios) .layout button::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border-radius: 999px;
     background: rgb(99 99 102 / 0.9);
     box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+    opacity: 0;
+    transform: scale(0.94);
+    transition:
+      opacity 220ms ease,
+      transform 360ms var(--ios-spring);
+  }
+
+  /* The chosen segment is shown by its pill alone, not the computer's pressed tint. */
+  :global(.ios) .layout button[aria-pressed="true"] {
+    border: none;
+    background: transparent;
+    color: var(--ios-fg);
+  }
+
+  :global(.ios) .layout button[aria-pressed="true"]::before {
+    opacity: 1;
+    transform: none;
   }
 
   :global(.ios) .empty.glass {

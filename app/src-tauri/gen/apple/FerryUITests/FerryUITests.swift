@@ -179,6 +179,57 @@ final class FerryUITests: XCTestCase {
     item.tap()
     XCTAssert(settles { top.isHittable }, "Tapping the open tab didn't go back to the top")
     capture("tab-bar-top")
+    // So does a tap on the status bar, as in any iOS app.
+    app.webViews.firstMatch.swipeUp()
+    app.webViews.firstMatch.swipeUp()
+    XCTAssert(settles { !top.isHittable }, "Settings didn't scroll again")
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(
+      CGVector(dx: 0, dy: 8)
+    ).tap()
+    XCTAssert(settles { top.isHittable }, "Tapping the status bar didn't go back to the top")
+  }
+
+  /// Sheets close as iOS sheets do: pulled down, or with a tap on the page around them.
+  func testSheets() throws {
+    tab("Settings").tap()
+    let relay = app.webViews.staticTexts["My own relay"].firstMatch
+    for _ in 0..<4 where !relay.isHittable { app.webViews.firstMatch.swipeUp() }
+    relay.tap()
+    let howTo = app.buttons["How to"]
+    let title = app.webViews.staticTexts["Run your own relay"].firstMatch
+
+    // Pulled down from its title, the guide slides away.
+    howTo.tap()
+    XCTAssert(title.waitForExistence(timeout: 5), "The relay guide didn't open")
+    capture("sheet-open")
+    let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 320)),
+      withVelocity: .fast, thenHoldForDuration: 0)
+    XCTAssert(settles { !title.exists }, "Pulling the sheet down didn't close it")
+
+    // A tap above it, on the dimmed page, closes it too.
+    howTo.tap()
+    XCTAssert(title.waitForExistence(timeout: 5), "The relay guide didn't open again")
+    sleep(1)
+    let above = title.frame.minY - 64
+    XCTAssertGreaterThan(above, app.windows.firstMatch.frame.minY + 80, "No room above the sheet")
+    app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: title.frame.midX, dy: above)).tap()
+    XCTAssert(settles { !title.exists }, "A tap around the sheet didn't close it")
+
+    // A short pull springs back.
+    howTo.tap()
+    XCTAssert(title.waitForExistence(timeout: 5), "The relay guide didn't open a third time")
+    sleep(1)
+    let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    from.press(
+      forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 40)),
+      withVelocity: .slow, thenHoldForDuration: 0.3)
+    sleep(1)
+    XCTAssert(title.isHittable, "A short pull closed the sheet")
+    app.buttons["Done"].firstMatch.tap()
+    XCTAssert(settles { !title.exists }, "Done didn't close the sheet")
   }
 
   /// Pick photos, share them, and keep sharing while the other side downloads.

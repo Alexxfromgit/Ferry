@@ -54,6 +54,7 @@
     private var askedForNotifications = false
     private lazy var chrome = ChromeHost()
     private var keyboard: KeyboardFit?
+    private weak var webview: WKWebView?
     /// Tauri's root view controller.
     private var root: () -> UIViewController? = { nil }
 
@@ -324,12 +325,13 @@
     /// the page is up, so that view is there.
     func setChrome(_ args: ChromeArgs) {
       if !chrome.installed, let root = root() {
-        chrome.install(in: root)
+        chrome.install(in: root, page: webview?.scrollView)
       }
       chrome.apply(args)
     }
 
     func fitKeyboard(_ webview: WKWebView) {
+      self.webview = webview
       keyboard = KeyboardFit(webview)
     }
 
