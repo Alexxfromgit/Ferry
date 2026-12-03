@@ -130,7 +130,8 @@ What lives where:
   them, or Escape, all through `close()` (`lib/ios/sheet.ts`). Text follows the phone's text
   size through `--ios-type` (`lib/ios/type.ts`); write iOS font sizes with the `--t-*` tokens,
   not pixels. Controls are 44-point targets, as Apple's guidelines ask. The iPhone app is
-  portrait only.
+  portrait only (`Phone.repairSafeArea` is ready for when landscape returns), and an iPhone
+  app only (`TARGETED_DEVICE_FAMILY` 1): an iPad shows it in a phone-sized window.
 - **Extensions** in `gen/apple`: `FerryLiveActivity` (Lock Screen and Dynamic Island) and
   `FerryShare` ("Ferry" in other apps' share sheets). They share an App Group with the app.
 - **Info.plist.** iOS keys go in `app/src-tauri/Info.ios.plist`, which Tauri merges into

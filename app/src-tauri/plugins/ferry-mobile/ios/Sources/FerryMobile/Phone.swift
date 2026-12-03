@@ -325,9 +325,31 @@
     /// the page is up, so that view is there.
     func setChrome(_ args: ChromeArgs) {
       if !chrome.installed, let root = root() {
+        repairSafeArea(of: root)
         chrome.install(in: root, page: webview?.scrollView)
       }
       chrome.apply(args)
+    }
+
+    /// Tauri's window is made before it joins its scene, and a window that gets its scene
+    /// after its root view controller keeps the safe area it started with: turned sideways,
+    /// the page would still keep clear of a notch at the top (none there in landscape) and not
+    /// of the Dynamic Island at the side. Setting the root view controller again, now that the
+    /// window is in its scene, has UIKit follow the scene's orientation from then on (checked
+    /// on the simulator and an iPhone Air, iOS 26.7).
+    ///
+    /// The app is portrait only for now (project.yml), so this does nothing until a landscape
+    /// orientation is allowed again.
+    private func repairSafeArea(of root: UIViewController) {
+      let orientations =
+        Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String]
+        ?? []
+      guard orientations.contains(where: { $0.hasPrefix("UIInterfaceOrientationLandscape") }),
+        let window = root.view.window, window.windowScene != nil,
+        window.rootViewController === root
+      else { return }
+      window.rootViewController = nil
+      window.rootViewController = root
     }
 
     func fitKeyboard(_ webview: WKWebView) {
