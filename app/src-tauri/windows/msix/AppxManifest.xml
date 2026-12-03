@@ -24,7 +24,8 @@
   </Properties>
 
   <Dependencies>
-    <!-- Windows 10 1809: the oldest release that ships the WebView2 runtime through Windows Update. -->
+    <!-- Windows 10 1809: the oldest release the WebView2 runtime supports. The package doesn't
+         include the runtime; Ferry offers its download where it's missing (src/msix.rs). -->
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 

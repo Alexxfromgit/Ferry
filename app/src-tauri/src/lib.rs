@@ -1050,6 +1050,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    msix::require_webview2();
     #[cfg_attr(mobile, allow(unused_mut))]
     let mut builder = tauri::Builder::default();
     // Must be the first plugin: a second launch hands its arguments to the running instance
