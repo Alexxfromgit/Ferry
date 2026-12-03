@@ -136,7 +136,10 @@ impl Node {
             state.registered.remove(id);
             state.due.remove(id);
         }
-        if self.inner.links.is_some() && !registry.link_removals.contains(&code) {
+        if self.inner.links.is_some()
+            && !self.inner.identity_reset.load(Ordering::SeqCst)
+            && !registry.link_removals.contains(&code)
+        {
             registry.link_removals.push(code);
         }
         self.inner.links_wake.notify_one();
@@ -149,7 +152,11 @@ impl Node {
     /// restart). On again: the shares are registered again. A node started without a link
     /// service can't turn them on; that needs a restart.
     pub fn set_short_links(&self, on: bool) {
-        if self.inner.links.is_none() || self.inner.links_off.swap(!on, Ordering::SeqCst) == !on {
+        // After a new identity, the old one's codes can't be registered or removed any more.
+        if self.inner.links.is_none()
+            || self.inner.identity_reset.load(Ordering::SeqCst)
+            || self.inner.links_off.swap(!on, Ordering::SeqCst) == !on
+        {
             return;
         }
         let shown: Vec<String> = {
