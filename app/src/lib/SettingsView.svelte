@@ -110,8 +110,6 @@
   }
   let resetDialog = $state<HTMLDialogElement | null>(null);
   let resetting = $state(false);
-  /** Phones can't restart themselves; the new ID waits for Ferry to be reopened. */
-  let resetPending = $state(false);
 
   async function resetDeviceId() {
     resetting = true;
@@ -119,7 +117,7 @@
       const restarting = await api.resetDeviceId();
       resetDialog?.close();
       if (restarting) toast("Restarting Ferry with a new device ID…");
-      else resetPending = true;
+      else app.deviceIdReset = true;
     } catch (err) {
       toast(message(err), true);
     } finally {
@@ -360,10 +358,10 @@
         <p class="muted hint relay-line">Home relay: <span class="code">{app.status.relayUrl}</span></p>
       {/if}
       <div class="dev-actions">
-        <button onclick={() => resetDialog?.showModal()} disabled={resetPending}>New device ID</button>
+        <button onclick={() => resetDialog?.showModal()} disabled={app.deviceIdReset}>New device ID</button>
         <button class="quiet" onclick={() => setDeveloper(false)}>Hide developer options</button>
       </div>
-      {#if resetPending}
+      {#if app.deviceIdReset}
         <p class="restart" role="status">Close and reopen Ferry to use the new device ID.</p>
       {/if}
     </section>

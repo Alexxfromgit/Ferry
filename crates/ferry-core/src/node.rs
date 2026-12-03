@@ -257,6 +257,9 @@ struct Inner {
     links_wake: Arc<tokio::sync::Notify>,
     /// Shutting down: the link worker sends what removals it can, then stops.
     links_closing: AtomicBool,
+    /// A new identity waits for the next start: short links stay off until then, and codes of
+    /// the old identity are no longer queued for removal, since the new key can't sign it.
+    identity_reset: AtomicBool,
     /// The link worker, while it runs.
     link_worker: Mutex<Option<AbortOnDropHandle<()>>>,
     /// Devices can be found without addresses in links (see [`Config::address_book`]).
@@ -518,6 +521,7 @@ impl Node {
                 link_state: Mutex::default(),
                 links_wake: Arc::default(),
                 links_closing: AtomicBool::new(false),
+                identity_reset: AtomicBool::new(false),
                 link_worker: Mutex::new(None),
                 has_address_book: config.address_book.is_some(),
                 _background: background,
@@ -645,21 +649,58 @@ impl Node {
     /// longer exists and run out on the service by themselves. The running node keeps its old
     /// identity, with short links off, until it is restarted.
     pub async fn reset_identity(&self) -> anyhow::Result<()> {
+        use std::sync::atomic::Ordering;
+        let links_were_on = !self.inner.links_off.load(Ordering::SeqCst);
+        // A second reset before the restart: the key on disk is already new.
+        let was_reset = self.inner.identity_reset.load(Ordering::SeqCst);
         self.set_short_links(false);
         self.stop_link_worker().await;
-        {
+        self.inner.identity_reset.store(true, Ordering::SeqCst);
+        let (removals, withdrawn) = {
             let mut registry = self.inner.registry.lock().unwrap();
-            registry.link_removals.clear();
+            let saved = (
+                std::mem::take(&mut registry.link_removals),
+                registry.links_withdrawn,
+            );
             // Nothing of the new identity is on the service yet.
             registry.links_withdrawn = true;
+            saved
+        };
+        if let Err(e) = self.write_new_identity() {
+            // After an earlier reset, the next start uses that new key whatever happens here:
+            // the old identity's links stay off.
+            if was_reset {
+                return Err(e);
+            }
+            // The old identity stays, so put its short links back as they were.
+            {
+                let mut registry = self.inner.registry.lock().unwrap();
+                for code in removals {
+                    if !registry.link_removals.contains(&code) {
+                        registry.link_removals.push(code);
+                    }
+                }
+                registry.links_withdrawn = withdrawn;
+            }
+            self.persist();
+            self.inner.identity_reset.store(false, Ordering::SeqCst);
+            self.inner.links_closing.store(false, Ordering::SeqCst);
+            self.set_short_links(links_were_on);
+            self.start_link_worker();
+            return Err(e);
         }
+        Ok(())
+    }
+
+    /// The steps of [`Self::reset_identity`] that can fail. The secret key is replaced last, so
+    /// a failure before it leaves the old identity in place.
+    fn write_new_identity(&self) -> anyhow::Result<()> {
         self.try_persist()?;
         let data_dir = self
             .inner
             .registry_path
             .parent()
             .context("the registry has no folder")?;
-        identity::regenerate_secret(&data_dir.join("secret.key"))?;
         // The local-network key is made again when it is next needed.
         match std::fs::remove_file(data_dir.join("lan.key")) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
@@ -667,6 +708,7 @@ impl Node {
             }
             _ => {}
         }
+        identity::regenerate_secret(&data_dir.join("secret.key"))?;
         Ok(())
     }
 
