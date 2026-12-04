@@ -47,7 +47,8 @@ source under `branding/art/` and run `python3 scripts/make-art.py` (needs Pillow
 support). It writes the in-app images and the installer images. After dependency updates, regenerate
 `THIRD_PARTY_NOTICES.md` with `node scripts/third-party-notices.mjs` after installing the app dependencies.
 It lists the Android libraries through Gradle, so set `JAVA_HOME` to the JDK the Android build
-uses (see below); without one it keeps the Android list already in the file.
+uses (see below); without one it keeps the Android list already in the file. CI runs it with
+`--check` and fails when the file is out of date.
 
 ## Android
 
