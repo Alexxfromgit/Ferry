@@ -196,9 +196,19 @@
 </div>
 
 <!-- Outside the shell and above the splash: a toast raised while starting (an error, or a phone
-     share taken in at launch) is seen and announced, not hidden behind the inert UI. -->
+     share taken in at launch) is seen and announced, not hidden behind the inert UI.
+     Screen readers hear its words from these two regions, which stay mounted (a live region
+     that comes and goes, or changes its role, isn't reliably announced): errors interrupt,
+     the rest waits its turn. Each toast's words are new text, so the same message twice is
+     heard twice. The toast itself is for the eyes. -->
+<div class="sr-only" role="status">
+  {#key app.toast}{#if app.toast && !app.toast.error}<span>{app.toast.text}</span>{/if}{/key}
+</div>
+<div class="sr-only" role="alert">
+  {#key app.toast}{#if app.toast?.error}<span>{app.toast.text}</span>{/if}{/key}
+</div>
 {#if app.toast}
-  <div class="toast glass" class:phone={isMobile()} class:error={app.toast.error} role={app.toast.error ? "alert" : "status"}>
+  <div class="toast glass" class:phone={isMobile()} class:error={app.toast.error} aria-hidden="true">
     {app.toast.text}
   </div>
 {/if}
