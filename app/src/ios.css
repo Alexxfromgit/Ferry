@@ -372,7 +372,9 @@ html.ios .ios-hero button.quiet {
   border-radius: 12px;
   background: var(--ios-s2);
   box-shadow: none;
-  font-size: var(--t-md);
+  /* Never under 16px, the smallest text sizes included: iOS zooms into a smaller field (see
+     app.css). */
+  font-size: max(16px, var(--t-md));
   caret-color: var(--ios-accent);
 }
 

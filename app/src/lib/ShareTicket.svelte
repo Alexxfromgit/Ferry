@@ -996,6 +996,21 @@
     height: 280px;
   }
 
+  /* iPhone: the sheet is dark (ios.css), and the code has no margin of its own (share_qr
+     leaves out the quiet zone), so it sits on white with the margin scanners need: four
+     modules of a short link's 33-module code, and the whole still fits a 375-point screen. */
+  :global(.ios) .qr-frame {
+    display: grid;
+    padding: 32px;
+    border-radius: 16px;
+    background: #fff;
+  }
+
+  :global(.ios) .qr-frame :global(svg) {
+    width: 256px;
+    height: 256px;
+  }
+
   .qr-large button {
     background: var(--paper-ink);
     border-color: var(--paper-ink);

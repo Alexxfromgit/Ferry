@@ -50,6 +50,20 @@ describe("releaseVelocity", () => {
     expect(releaseVelocity([])).toBe(0);
     expect(releaseVelocity([[10, 40]])).toBe(0);
   });
+
+  it("is still for a fast short pull held before letting go, so the sheet stays", () => {
+    const moves: [number, number][] = [
+      [0, 100],
+      [16, 120],
+      [32, 140],
+    ];
+    // Let go 10 ms after the last move: a flick, which closes.
+    expect(releaseVelocity([...moves, [42, 140]])).toBeGreaterThanOrEqual(0.5);
+    expect(releaseCloses(40, 600, releaseVelocity([...moves, [42, 140]]))).toBe(true);
+    // Let go half a second later, the finger where it was: no flick, and too short to close.
+    expect(releaseVelocity([...moves, [532, 140]])).toBe(0);
+    expect(releaseCloses(40, 600, releaseVelocity([...moves, [532, 140]]))).toBe(false);
+  });
 });
 
 describe("outside", () => {

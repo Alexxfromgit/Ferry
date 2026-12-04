@@ -54,6 +54,9 @@
         return;
       }
       const result = await scan({ windowed: false, formats: [Format.QRCode] });
+      // The camera is gone: the page (and the iPhone's tab bar) is back while the link is
+      // checked, which shows on its own.
+      receive.scanning = false;
       receive.link = result.content;
       await checkLink(result.content);
     } catch (err) {

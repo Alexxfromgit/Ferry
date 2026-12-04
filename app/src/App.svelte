@@ -26,7 +26,7 @@
   import { initUpdates, updates } from "./lib/updates.svelte";
   import Scene, { type SceneMode } from "./lib/Scene.svelte";
   import Splash from "./lib/Splash.svelte";
-  import { motion } from "./lib/motion";
+  import { motion, scrollMotion } from "./lib/motion";
   import { listen } from "@tauri-apps/api/event";
   import { canGoBack, dialogOpen, endPreview, goBack, onBack, previewBack, watchDialogs } from "./lib/back.svelte";
   import { haptic } from "./lib/haptics";
@@ -137,7 +137,7 @@
   function select(view: View) {
     if (view === app.view) {
       // Tapping the current destination goes back to its top, as Android apps do.
-      scroller?.scrollTo({ top: 0, behavior: "smooth" });
+      scroller?.scrollTo({ top: 0, behavior: scrollMotion() });
       return;
     }
     haptic("tick");
@@ -285,7 +285,7 @@
       const view = tabView(payload);
       if (!view) return;
       // The open tab, tapped again, goes back to its top, as iPhone tabs do.
-      if (view === app.view) scroller?.scrollTo({ top: 0, behavior: "smooth" });
+      if (view === app.view) scroller?.scrollTo({ top: 0, behavior: scrollMotion() });
       else navigate(view);
     });
     return () => void stop.then((unlisten) => unlisten());
@@ -450,9 +450,14 @@
       {/if}
     </main>
   </div>
+  <!-- VoiceOver hears the words from these two regions, which stay mounted (a live region
+       that comes and goes, or changes its role, isn't reliably announced): errors interrupt,
+       the rest waits its turn. The toast itself is for the eyes. -->
+  <div class="sr-only" role="status">{app.toast && !app.toast.error ? app.toast.text : ""}</div>
+  <div class="sr-only" role="alert">{app.toast?.error ? app.toast.text : ""}</div>
   {#if app.toast}
     {#key app.toast}
-      <div class="ios-toast" class:error={app.toast.error} role={app.toast.error ? "alert" : "status"}>
+      <div class="ios-toast" class:error={app.toast.error} aria-hidden="true">
         {app.toast.text}
       </div>
     {/key}
@@ -832,7 +837,8 @@
     position: fixed;
     left: 50%;
     bottom: calc(env(safe-area-inset-bottom) + var(--ios-tab-room) - 8px);
-    z-index: 6;
+    /* Over the startup splash (10), so a notice raised while it plays is seen. */
+    z-index: 11;
     width: max-content;
     max-width: calc(100% - 2 * var(--ios-gutter));
     padding: 12px 18px;

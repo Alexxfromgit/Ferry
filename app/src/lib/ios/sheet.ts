@@ -142,10 +142,17 @@ export function installSheets(): () => void {
     samples: [number, number][];
   } | null = null;
 
+  /** Give up the pull (a second finger joined it): the sheet goes back into place, unless it
+   *  is already sliding away. */
+  const abandon = () => {
+    if (drag?.active && !closing.has(drag.dialog)) settle(drag.dialog);
+    drag = null;
+  };
+
   const onTouchStart = (e: TouchEvent) => {
     const dialog = e.currentTarget as HTMLDialogElement;
     const touch = e.touches[0];
-    drag = null;
+    abandon();
     if (e.touches.length !== 1 || closing.has(dialog) || dialog.scrollTop > 0) return;
     // Fields keep their own gestures (moving the caret, selecting), and the page around the
     // sheet is for tapping.
@@ -156,6 +163,11 @@ export function installSheets(): () => void {
 
   const onTouchMove = (e: TouchEvent) => {
     if (!drag || drag.dialog !== e.currentTarget) return;
+    // A second finger that landed elsewhere (its touchstart went to another element).
+    if (e.touches.length !== 1) {
+      abandon();
+      return;
+    }
     const touch = e.touches[0];
     const dx = touch.clientX - drag.startX;
     const dy = touch.clientY - drag.startY;
@@ -184,6 +196,10 @@ export function installSheets(): () => void {
     const { dialog, active, samples, startY } = drag;
     drag = null;
     if (!active) return;
+    // Where and when the finger left, so a pull held still before letting go measures as
+    // still, not as the last move's speed (touchmove stops while the finger rests).
+    const lift = e.changedTouches[0];
+    if (lift) samples.push([e.timeStamp, lift.clientY]);
     const last = samples.at(-1)?.[1] ?? startY;
     const offset = dragOffset(last - startY);
     if (e.type === "touchend" && releaseCloses(offset, dialog.offsetHeight, releaseVelocity(samples))) {

@@ -6,3 +6,10 @@
 export function motion(ms: number): number {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms;
 }
+
+/** How a script should scroll: smoothly, unless the person asked for reduced motion. A
+ *  `behavior: "smooth"` scroll animates whatever app.css's reduced-motion rule says. ("auto"
+ *  jumps, as no stylesheet here sets `scroll-behavior`.) */
+export function scrollMotion(): ScrollBehavior {
+  return motion(1) === 0 ? "auto" : "smooth";
+}
