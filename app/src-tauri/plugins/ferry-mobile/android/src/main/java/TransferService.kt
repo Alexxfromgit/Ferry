@@ -52,15 +52,23 @@ class TransferService : Service() {
             onAction?.invoke("stopSharing")
             return START_NOT_STICKY
         }
-        val notification = build(
-            this,
-            intent?.getStringExtra(EXTRA_TITLE) ?: "",
-            intent?.getStringExtra(EXTRA_TEXT) ?: "",
-            intent?.takeIf { it.hasExtra(EXTRA_PROGRESS) }?.getIntExtra(EXTRA_PROGRESS, 0),
-            intent?.getBooleanExtra(EXTRA_SHARING, false) ?: false,
-        )
-        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        running = true
+        synchronized(lock) {
+            val content = latest
+            startForeground(
+                NOTIFICATION_ID,
+                build(this, content.title, content.text, content.progress, content.sharing),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+            running = true
+            starting = false
+            if (stopWanted) {
+                // Stopped while it was on its way: now that it's in the foreground, it can go.
+                stopWanted = false
+                running = false
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        }
         return START_NOT_STICKY
     }
 
@@ -84,7 +92,7 @@ class TransferService : Service() {
     }
 
     override fun onDestroy() {
-        running = false
+        synchronized(lock) { running = false }
         wifiLock?.takeIf { it.isHeld }?.release()
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
@@ -94,38 +102,68 @@ class TransferService : Service() {
         private const val CHANNEL_ID = "ferry-transfers"
         private const val NOTIFICATION_ID = 7100
         private const val TIMEOUT_NOTIFICATION_ID = 7102
-        private const val EXTRA_TITLE = "title"
-        private const val EXTRA_TEXT = "text"
-        private const val EXTRA_PROGRESS = "progress"
-        private const val EXTRA_SHARING = "sharing"
         private const val ACTION_STOP_SHARING = "com.xenvaultinteractive.ferry.mobile.STOP_SHARING"
         /** Matches Android 15's daily limit for data-sync services. */
         private const val MAX_HOLD_MS = 6L * 60 * 60 * 1000
 
-        @Volatile
+        /** What the notification says. */
+        private class Content(val title: String, val text: String, val progress: Int?, val sharing: Boolean)
+
+        /** Guards the state below: [show] and [stop] are called off the main thread, and the
+         *  service's own callbacks run on it. */
+        private val lock = Any()
+
+        /** In the foreground, with its notification up. */
         private var running = false
+
+        /** Asked to start, and not in the foreground yet. */
+        private var starting = false
+
+        /**
+         * Stopped while [starting]. A service started with startForegroundService has to reach
+         * the foreground before it stops: Android ends the whole app if it's stopped before then
+         * ("did not then call Service.startForeground"). That happens when a transfer ends at
+         * once, as when copying a picked file fails straight away. So it stops itself as soon as
+         * it's there.
+         */
+        private var stopWanted = false
+
+        /** The latest notification asked for, shown once the service gets to the foreground. */
+        private var latest = Content("", "", null, false)
 
         /** Set by the plugin: receives "stopSharing" and "timeout". */
         @Volatile
         var onAction: ((String) -> Unit)? = null
 
         fun show(context: Context, title: String, text: String, progress: Int?, sharing: Boolean) {
-            if (running) {
-                // Already in the foreground: just update the notification.
-                context.getSystemService(NotificationManager::class.java)
-                    .notify(NOTIFICATION_ID, build(context, title, text, progress, sharing))
-                return
+            synchronized(lock) {
+                stopWanted = false
+                if (running) {
+                    // Already in the foreground: just update the notification.
+                    context.getSystemService(NotificationManager::class.java)
+                        .notify(NOTIFICATION_ID, build(context, title, text, progress, sharing))
+                    return
+                }
+                latest = Content(title, text, progress, sharing)
+                // On its way already: it shows the latest when it gets there.
+                if (starting) return
+                ContextCompat.startForegroundService(context, Intent(context, TransferService::class.java))
+                // Only once that worked: Android refuses it while Ferry is in the background.
+                starting = true
             }
-            val intent = Intent(context, TransferService::class.java)
-                .putExtra(EXTRA_TITLE, title)
-                .putExtra(EXTRA_TEXT, text)
-                .putExtra(EXTRA_SHARING, sharing)
-            if (progress != null) intent.putExtra(EXTRA_PROGRESS, progress)
-            ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, TransferService::class.java))
+            synchronized(lock) {
+                if (starting) {
+                    stopWanted = true
+                    return
+                }
+                // Going: a show() from now on starts it afresh rather than updating a
+                // notification that's about to be removed.
+                running = false
+                context.stopService(Intent(context, TransferService::class.java))
+            }
         }
 
         private fun openApp(context: Context): PendingIntent? =
