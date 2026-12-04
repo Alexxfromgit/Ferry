@@ -57,7 +57,7 @@ export const api = {
   shareItems: (uris: string[]) => invoke<ShareInfo>("share_items", { uris }),
   shareLink: (id: string) => invoke<void>("share_link", { id }),
   // Android only: Back goes to Ferry while something in it is open (see back.svelte.ts).
-  setBackEnabled: (enabled: boolean) => invoke<void>("set_back_enabled", { enabled }),
+  setBackEnabled: (enabled: boolean) => setBackEnabled(enabled),
   // Windows tray panel: pinned, it stays open when focus moves away; held, a dialog is up.
   setPanelPinned: (pinned: boolean) => invoke<void>("set_panel_pinned", { pinned }),
   panelHold: (held: boolean) => invoke<void>("panel_hold", { held }),
@@ -69,6 +69,48 @@ export const api = {
   /** Developer option: a new device key. Returns true when Ferry is restarting to use it. */
   resetDeviceId: () => invoke<boolean>("reset_device_id"),
 };
+
+/** What Back should do, and the requests telling the phone so (see `setBackEnabled`). */
+let backWanted = false;
+let backSending = false;
+let backSent: Promise<void> = Promise.resolve();
+
+/** Tell the phone whether Ferry takes Back, one request at a time. Each request runs on its
+ *  own thread on the native side, so two at once could land in either order, and a stale
+ *  "off" after a dialog opened would send Ferry to the background instead of closing it.
+ *  While one is under way, later calls only change what's wanted, which is sent once that one
+ *  is done, so the phone always ends up with the latest. Resolves once it has; rejects if the
+ *  last request failed. */
+function setBackEnabled(enabled: boolean): Promise<void> {
+  backWanted = enabled;
+  if (!backSending) {
+    backSending = true;
+    backSent = sendBack();
+  }
+  return backSent;
+}
+
+async function sendBack(): Promise<void> {
+  let sent: boolean | undefined;
+  let failed = false;
+  let failure: unknown;
+  try {
+    while (sent !== backWanted) {
+      sent = backWanted;
+      try {
+        await invoke<void>("set_back_enabled", { enabled: sent });
+        failed = false;
+      } catch (err) {
+        failed = true;
+        failure = err;
+      }
+    }
+  } finally {
+    // Cleared after the last check, with nothing in between: a later call starts afresh.
+    backSending = false;
+  }
+  if (failed) throw failure;
+}
 
 /** Errors from commands arrive as plain strings. */
 export function message(err: unknown): string {

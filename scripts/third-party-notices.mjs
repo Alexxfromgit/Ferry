@@ -148,8 +148,8 @@ not be sold on its own.
 
 The Android app draws icons from **Material Symbols** (Rounded), © Google LLC, licensed under
 the **Apache License 2.0** (https://www.apache.org/licenses/LICENSE-2.0). Only the paths it
-uses are copied into `app/src/lib/m3/icons.generated.ts` (by `app/scripts/gen-m3.ts`, from the
-`@material-symbols/svg-400` package).
+uses are copied into \`app/src/lib/m3/icons.generated.ts\` (by \`app/scripts/gen-m3.ts\`, from the
+\`@material-symbols/svg-400\` package).
 
 ## Artwork
 

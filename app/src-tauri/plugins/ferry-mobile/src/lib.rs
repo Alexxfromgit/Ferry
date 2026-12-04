@@ -85,6 +85,9 @@ pub enum MobileEvent {
         progress: f32,
         edge: i8,
     },
+    /// Android: the on-screen keyboard came up over the bottom of Ferry's window (`shown`), or
+    /// went away. Sent on each change.
+    Keyboard { shown: bool },
 }
 
 /// Where a back gesture is (see [`MobileEvent::Back`]).

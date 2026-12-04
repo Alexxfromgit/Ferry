@@ -13,6 +13,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import com.xenvaultinteractive.ferry.mobile.Keyboard
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,12 +49,15 @@ class MainActivity : TauriActivity() {
    *
    * While the keyboard is up, the page is told the navigation bar is no longer below it: the
    * keyboard covers that, so its safe-area inset would only leave a gap above the keyboard.
+   * And it's told the keyboard is up (see the ferry-mobile plugin's Keyboard): from its height
+   * alone, a window made shorter in split screen would look the same.
    */
   private fun fitAboveKeyboard() {
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
       view.updatePadding(bottom = ime.bottom)
+      Keyboard.update(ime.bottom > 0)
       if (ime.bottom == 0) {
         insets
       } else {

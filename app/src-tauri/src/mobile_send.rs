@@ -38,6 +38,8 @@ const STAGING_EVENT: &str = "ferry-staging";
 const NOTICE_EVENT: &str = "ferry-notice";
 /// Android's back gesture, while Ferry takes it (payload: [`BackGesture`]; see `android_ui.rs`).
 const BACK_EVENT: &str = "ferry-back";
+/// Android's on-screen keyboard came up or went away (payload: whether it's up).
+const KEYBOARD_EVENT: &str = "ferry-keyboard";
 
 #[derive(Clone, Serialize)]
 struct BackGesture {
@@ -319,6 +321,9 @@ fn on_mobile_event(app: &AppHandle, event: MobileEvent) {
                 },
             )
             .ok();
+        }
+        MobileEvent::Keyboard { shown } => {
+            app.emit(KEYBOARD_EVENT, shown).ok();
         }
         MobileEvent::StageProgress {
             done_bytes,

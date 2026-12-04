@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { fade } from "svelte/transition";
   import {
     activeDownloadCount,
@@ -82,8 +82,8 @@
   }
 
   async function viewUpdate() {
-    navigate("settings");
-    await tick();
+    // Settings may come in through a view transition, after navigate() returns.
+    await navigate("settings");
     document.getElementById("updates-heading")?.focus();
   }
 
@@ -162,29 +162,14 @@
   const appBar = $derived(!(wide && short));
   /** The on-screen keyboard is up. The bottom navigation bar and the floating button step
    *  aside while it is, as in Android's own apps, rather than ride on top of it and leave
-   *  the field being typed in a sliver of the screen. Known from the page shrinking (MainActivity
-   *  lifts it above the keyboard) against its full height. */
+   *  the field being typed in a sliver of the screen. Android says so (MainActivity, which
+   *  lifts the page above the keyboard): the page's own height can't tell the keyboard from
+   *  split screen making the window shorter. */
   let keyboard = $state(false);
   $effect(() => {
     if (!isAndroid()) return;
-    let full = innerHeight;
-    let width = innerWidth;
-    const check = () => {
-      // Turned or resized: start over from this size.
-      if (innerWidth !== width) {
-        width = innerWidth;
-        full = innerHeight;
-      }
-      full = Math.max(full, innerHeight);
-      const height = Math.min(innerHeight, visualViewport?.height ?? innerHeight);
-      keyboard = height < full - 150;
-    };
-    addEventListener("resize", check);
-    visualViewport?.addEventListener("resize", check);
-    return () => {
-      removeEventListener("resize", check);
-      visualViewport?.removeEventListener("resize", check);
-    };
+    const stop = listen<boolean>("ferry-keyboard", ({ payload }) => (keyboard = payload));
+    return () => void stop.then((unlisten) => unlisten());
   });
   $effect(() => {
     document.documentElement.classList.toggle("m3-keyboard", keyboard);

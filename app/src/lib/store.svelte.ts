@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
-import { flushSync } from "svelte";
+import { flushSync, tick } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, message } from "./api";
@@ -449,18 +449,21 @@ export function isAndroid(): boolean {
 }
 
 /** Switch tabs. On Android the content cross-fades through, as M3 tabs do, where the WebView
- *  supports view transitions and motion isn't reduced. */
-export function navigate(view: View) {
-  if (app.view === view) return;
+ *  supports view transitions and motion isn't reduced. Resolves once the new view is on the
+ *  page, for whatever is to be focused in it. */
+export function navigate(view: View): Promise<void> {
+  if (app.view === view) return Promise.resolve();
   const animate =
     isAndroid() &&
     "startViewTransition" in document &&
     !matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!animate) {
     app.view = view;
-    return;
+    return tick();
   }
-  document.startViewTransition(() => flushSync(() => (app.view = view)));
+  // The transition changes the view a frame or so later, once it has captured the old one.
+  const transition = document.startViewTransition(() => flushSync(() => (app.view = view)));
+  return transition.updateCallbackDone.catch(() => {});
 }
 
 /** Where a phone keeps received files, as people call it there. */

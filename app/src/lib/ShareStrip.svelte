@@ -49,7 +49,7 @@
     </svg>
   </span>
 
-  <button class="open-btn" aria-expanded={open} onclick={ontoggle} title={open ? "Show less" : "Show the full ticket"}>
+  <button class="open-btn" data-ripple-host=".strip" aria-expanded={open} onclick={ontoggle} title={open ? "Show less" : "Show the full ticket"}>
     <span class="name">{share.name}</span>
     <span class="meta">{bytes(share.totalSize)} · {plural(share.fileCount, "file")}</span>
   </button>
@@ -137,11 +137,21 @@
     background: transparent;
   }
 
-  /* The whole strip opens the ticket; the switch and the copy button sit above this. */
+  /* The whole strip opens the ticket; the switch and the copy button sit above this. The
+     button stays unpositioned, so this covers the strip rather than the button, and Android's
+     touch-target sizing of buttons' ::after (m3.css) is undone here. Its ripple fills the
+     strip (data-ripple-host). */
+  .open-btn {
+    position: static;
+  }
+
   .open-btn::after {
     content: "";
     position: absolute;
     inset: 0;
+    width: auto;
+    height: auto;
+    transform: none;
   }
 
   .strip:hover {
