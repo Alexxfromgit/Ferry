@@ -53,7 +53,12 @@
       }
       var frame = container.bounds
       frame.size.height -= overlap
-      guard frame != webview.frame else { return }
+      guard frame != webview.frame else {
+        // Nothing to fit (a floating keyboard, say), but WKWebView may still have scrolled the
+        // page up to reveal the field.
+        webview.scrollView.setContentOffset(.zero, animated: false)
+        return
+      }
       UIView.animate(
         withDuration: change.duration, delay: 0,
         options: [UIView.AnimationOptions(rawValue: change.curve << 16), .beginFromCurrentState]

@@ -47,13 +47,16 @@ export function releaseVelocity(samples: readonly (readonly [number, number])[],
 /** A finger that rested this long (milliseconds) before letting go let go still. */
 const REST_MS = 50;
 
-/** The speed a drag lets go at, `liftAt` the time the finger left: the speed of its last
- *  moves, or none if the finger rested before leaving (touchmove stops while it rests, so the
- *  moves alone would still say it was moving). */
-export function liftVelocity(samples: readonly (readonly [number, number])[], liftAt: number): number {
+/** The speed a drag lets go at, the finger leaving at time `liftAt` from position `liftY`:
+ *  the speed of its last moves, or none if the finger rested before leaving (touchmove stops
+ *  while it rests, so the moves alone would still say it was moving). If the finger moved
+ *  since the last touchmove, the lift counts as a last move; if not, it doesn't (it would
+ *  only slow a flick whose touchend came a frame late). */
+export function liftVelocity(samples: readonly (readonly [number, number])[], liftAt: number, liftY?: number): number {
   const last = samples.at(-1);
   if (!last || liftAt - last[0] > REST_MS) return 0;
-  return releaseVelocity(samples);
+  if (liftY === undefined || liftY === last[1] || liftAt <= last[0]) return releaseVelocity(samples);
+  return releaseVelocity([...samples, [liftAt, liftY]]);
 }
 
 /** A click at (x, y) landed outside `box`: on the dimmed page around a dialog (its
@@ -208,9 +211,9 @@ export function installSheets(): () => void {
     const { dialog, active, samples, startY } = drag;
     drag = null;
     if (!active) return;
-    const last = e.changedTouches[0]?.clientY ?? samples.at(-1)?.[1] ?? startY;
-    const offset = dragOffset(last - startY);
-    if (e.type === "touchend" && releaseCloses(offset, dialog.offsetHeight, liftVelocity(samples, e.timeStamp))) {
+    const liftY = e.changedTouches[0]?.clientY;
+    const offset = dragOffset((liftY ?? samples.at(-1)?.[1] ?? startY) - startY);
+    if (e.type === "touchend" && releaseCloses(offset, dialog.offsetHeight, liftVelocity(samples, e.timeStamp, liftY))) {
       requestClose(dialog);
       // Kept open by its page: back into place.
       if (!closing.has(dialog)) settle(dialog);

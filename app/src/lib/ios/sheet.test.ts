@@ -75,6 +75,16 @@ describe("liftVelocity", () => {
   it("is still without moves", () => {
     expect(liftVelocity([], 10)).toBe(0);
   });
+
+  it("counts a finger that moved on before touchend, as a last move", () => {
+    // One touchmove (which starts the pull), then 15 points more by touchend 12 ms later.
+    expect(liftVelocity([[0, 110]], 12, 125)).toBeCloseTo(1.25);
+    expect(releaseCloses(25, 600, liftVelocity([[0, 110]], 12, 125))).toBe(true);
+    // Lifted where the last move left it: the moves' own speed, not slowed by the wait.
+    expect(liftVelocity(moves, 48, 117.6)).toBeCloseTo(0.55);
+    // Moved on, but after resting: still.
+    expect(liftVelocity([[0, 110]], 80, 125)).toBe(0);
+  });
 });
 
 describe("outside", () => {
