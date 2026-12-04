@@ -41,6 +41,8 @@ const BACK_EVENT: &str = "ferry-back";
 /// iOS: a tab of the native tab bar was tapped (payload: the page's view name; see
 /// `phone_ui.rs`).
 const TAB_EVENT: &str = "ferry-tab";
+/// Android's on-screen keyboard came up or went away (payload: whether it's up).
+const KEYBOARD_EVENT: &str = "ferry-keyboard";
 
 #[derive(Clone, Serialize)]
 struct BackGesture {
@@ -325,6 +327,9 @@ fn on_mobile_event(app: &AppHandle, event: MobileEvent) {
         }
         MobileEvent::Tab { view } => {
             app.emit(TAB_EVENT, view).ok();
+        }
+        MobileEvent::Keyboard { shown } => {
+            app.emit(KEYBOARD_EVENT, shown).ok();
         }
         MobileEvent::StageProgress {
             done_bytes,

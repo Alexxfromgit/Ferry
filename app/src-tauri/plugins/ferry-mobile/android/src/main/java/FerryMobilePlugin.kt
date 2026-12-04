@@ -112,6 +112,7 @@ class FerryMobilePlugin(private val activity: Activity) : Plugin(activity) {
         super.load(webView)
         takeShared(activity.intent)
         TransferService.onAction = { action -> emit(JSObject().put("type", action)) }
+        Keyboard.onChange = { shown -> emit(JSObject().put("type", "keyboard").put("shown", shown)) }
     }
 
     override fun onNewIntent(intent: Intent) {

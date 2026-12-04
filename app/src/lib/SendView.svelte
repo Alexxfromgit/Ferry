@@ -43,9 +43,18 @@
     expanded = expanded === id ? null : id;
   }
 
+  /** The opened share while it's on the page: in the compact list, and not removed. `expanded`
+   *  outlives both (back in the compact list, the share is open again), so Back and Escape
+   *  follow this instead, and aren't spent closing something no longer there. */
+  const opened = $derived(
+    app.shareLayout === "compact" && expanded !== null && app.shares.some((s) => s.id === expanded)
+      ? expanded
+      : null,
+  );
+
   // Android's Back closes an opened ticket.
   $effect(() => {
-    const id = expanded;
+    const id = opened;
     if (id && isAndroid())
       return onBack(
         () => (expanded = null),
@@ -54,10 +63,10 @@
   });
 
   function closeOnEscape(e: KeyboardEvent) {
-    if (e.key === "Escape" && expanded && !(e.target as Element | null)?.closest("dialog")) {
+    if (e.key === "Escape" && opened && !(e.target as Element | null)?.closest("dialog")) {
       // Handled here, so the tray panel doesn't also hide.
       e.preventDefault();
-      const id = expanded;
+      const id = opened;
       expanded = null;
       // Return focus to the strip that was opened.
       queueMicrotask(() =>

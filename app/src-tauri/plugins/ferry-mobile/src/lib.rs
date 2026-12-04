@@ -88,6 +88,9 @@ pub enum MobileEvent {
     /// iOS: a tab of the native tab bar (see [`FerryMobile::set_chrome`]) was tapped. `view`
     /// is the page's name for it: "send", "receive" or "settings".
     Tab { view: String },
+    /// Android: the on-screen keyboard came up over the bottom of Ferry's window (`shown`), or
+    /// went away. Sent on each change.
+    Keyboard { shown: bool },
 }
 
 /// Where a back gesture is (see [`MobileEvent::Back`]).

@@ -13,6 +13,11 @@ export function installRipples(root: HTMLElement = document.body): () => void {
     // navigation's indicator pill), wherever it is pressed.
     if (target?.hasAttribute("data-no-ripple")) target = target.querySelector<HTMLElement>(".m3-ripple-target");
     if (!target) return;
+    // A control whose touch area is bigger than itself (a strip-wide overlay) names, as a
+    // selector, the ancestor its ripple fills instead; it isn't repositioned to hold one.
+    const hostSelector = target.dataset.rippleHost;
+    if (hostSelector) target = target.parentElement?.closest<HTMLElement>(hostSelector) ?? null;
+    if (!target) return;
 
     const rect = target.getBoundingClientRect();
     // Big enough to cover the farthest corner from the touch point.
