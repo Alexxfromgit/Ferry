@@ -15,8 +15,7 @@ object Keyboard {
     internal var onChange: ((Boolean) -> Unit)? = null
 
     @Volatile
-    var shown = false
-        private set
+    private var shown = false
 
     /** Called on the main thread with each new set of window insets. */
     fun update(shown: Boolean) {

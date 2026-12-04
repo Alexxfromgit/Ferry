@@ -15,6 +15,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.xenvaultinteractive.ferry.mobile.Keyboard
 
+/** How much of the window the keyboard takes before the page counts it as up. */
+private const val KEYBOARD_MIN_DP = 150
+
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     // The launch splash is the night background with no icon (Theme.ferry.Starting); the web UI
@@ -56,8 +59,10 @@ class MainActivity : TauriActivity() {
     val content = findViewById<View>(android.R.id.content)
     ViewCompat.setOnApplyWindowInsetsListener(content) { view, insets ->
       val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+      // First, so the page hears of it about when it's resized. A keyboard that only leaves a
+      // strip on screen (a hardware keyboard's suggestions) isn't counted, as before.
+      Keyboard.update(ime.bottom > KEYBOARD_MIN_DP * view.resources.displayMetrics.density)
       view.updatePadding(bottom = ime.bottom)
-      Keyboard.update(ime.bottom > 0)
       if (ime.bottom == 0) {
         insets
       } else {

@@ -463,7 +463,8 @@ export function navigate(view: View): Promise<void> {
   }
   // The transition changes the view a frame or so later, once it has captured the old one.
   const transition = document.startViewTransition(() => flushSync(() => (app.view = view)));
-  return transition.updateCallbackDone.catch(() => {});
+  // Never rejects: callers don't wait for it. A view that failed to show is still reported.
+  return transition.updateCallbackDone.catch((err) => console.error(err));
 }
 
 /** Where a phone keeps received files, as people call it there. */

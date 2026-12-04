@@ -70,6 +70,10 @@ export const api = {
   resetDeviceId: () => invoke<boolean>("reset_device_id"),
 };
 
+/** How long a request may take before the next one goes anyway, so that one which never
+ *  answers can't leave Back stuck as it was. */
+export const BACK_TIMEOUT_MS = 2000;
+
 /** What Back should do, and the requests telling the phone so (see `setBackEnabled`). */
 let backWanted = false;
 let backSending = false;
@@ -79,8 +83,9 @@ let backSent: Promise<void> = Promise.resolve();
  *  own thread on the native side, so two at once could land in either order, and a stale
  *  "off" after a dialog opened would send Ferry to the background instead of closing it.
  *  While one is under way, later calls only change what's wanted, which is sent once that one
- *  is done, so the phone always ends up with the latest. Resolves once it has; rejects if the
- *  last request failed. */
+ *  is done, so the phone always ends up with the latest. Resolves once the phone has been
+ *  asked for the latest (it applies requests in the order they arrive); rejects if that last
+ *  request failed or didn't answer in time. */
 function setBackEnabled(enabled: boolean): Promise<void> {
   backWanted = enabled;
   if (!backSending) {
@@ -98,7 +103,7 @@ async function sendBack(): Promise<void> {
     while (sent !== backWanted) {
       sent = backWanted;
       try {
-        await invoke<void>("set_back_enabled", { enabled: sent });
+        await withTimeout(invoke<void>("set_back_enabled", { enabled: sent }), BACK_TIMEOUT_MS);
         failed = false;
       } catch (err) {
         failed = true;
@@ -110,6 +115,15 @@ async function sendBack(): Promise<void> {
     backSending = false;
   }
   if (failed) throw failure;
+}
+
+/** `promise`, or a failure once `ms` have passed without it settling. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(`No answer in ${ms} ms`), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
 }
 
 /** Errors from commands arrive as plain strings. */

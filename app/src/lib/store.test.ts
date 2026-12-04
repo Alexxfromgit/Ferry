@@ -13,6 +13,12 @@ let dropHandler: DropHandler | undefined;
 const invoke = vi.fn();
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
+// Tests run against Svelte's server build, where flushSync does nothing; in the browser it
+// runs its function at once, which navigate()'s view transition relies on.
+vi.mock("svelte", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("svelte")>()),
+  flushSync: (fn?: () => void) => fn?.(),
+}));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: async (name: string, cb: Handler) => {
     handlers[name] = cb;
@@ -249,6 +255,47 @@ describe("updates", () => {
     expect(updates.installing).toBe(false);
     expect(updates.info?.readyVersion).toBe("0.2.0");
     stop();
+  });
+});
+
+describe("navigate", () => {
+  it("resolves with the new view on the page", async () => {
+    const store = await freshStore();
+    const done = store.navigate("settings");
+    await done;
+    expect(store.app.view).toBe("settings");
+  });
+
+  it("waits for Android's view transition to show the new view", async () => {
+    backend.app_info = () => ({ platform: "android", mobile: true, distribution: "direct" });
+    const store = await freshStore();
+    expect(store.app.view).toBe("receive");
+    // The transition changes the view a frame later, once it has captured the old one.
+    const startViewTransition = vi.fn((update: () => void) => ({
+      updateCallbackDone: new Promise<void>((resolve) =>
+        setTimeout(() => {
+          update();
+          resolve();
+        }, 16),
+      ),
+    }));
+    const globals = globalThis as { document?: unknown; matchMedia?: unknown };
+    globals.document = { startViewTransition };
+    globals.matchMedia = () => ({ matches: false });
+    try {
+      let settled = false;
+      const done = store.navigate("settings").then(() => (settled = true));
+      expect(startViewTransition).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(15);
+      expect(store.app.view).toBe("receive");
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await done;
+      expect(store.app.view).toBe("settings");
+    } finally {
+      delete globals.document;
+      delete globals.matchMedia;
+    }
   });
 });
 

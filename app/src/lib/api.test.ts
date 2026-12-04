@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 // Tests for api.ts's own logic: telling the phone about Back one request at a time.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Call = { enabled: boolean; resolve: () => void; reject: (err: unknown) => void };
 let calls: Call[] = [];
@@ -10,7 +10,7 @@ const invoke = vi.fn((_cmd: string, args: { enabled: boolean }) =>
 );
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (cmd: string, args: { enabled: boolean }) => invoke(cmd, args) }));
 
-const { api } = await import("./api");
+const { api, BACK_TIMEOUT_MS } = await import("./api");
 
 /** Let the awaited requests' continuations run. */
 const settle = () => new Promise((r) => setTimeout(r));
@@ -23,6 +23,10 @@ beforeEach(async () => {
   }
   calls = [];
   invoke.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("setBackEnabled", () => {
@@ -77,5 +81,26 @@ describe("setBackEnabled", () => {
     // And the next request is sent as usual.
     void api.setBackEnabled(false);
     expect(calls.length).toBe(4);
+  });
+
+  it("goes on when a request never answers", async () => {
+    vi.useFakeTimers();
+    void api.setBackEnabled(true).catch(() => {});
+    const off = api.setBackEnabled(false);
+    expect(calls.map((c) => c.enabled)).toEqual([true]);
+
+    // The first request hangs: once it has had its time, the next one goes anyway.
+    await vi.advanceTimersByTimeAsync(BACK_TIMEOUT_MS - 1);
+    expect(calls.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(calls.map((c) => c.enabled)).toEqual([true, false]);
+    calls[1].resolve();
+    await expect(off).resolves.toBeUndefined();
+
+    // And Back isn't stuck: later requests are sent as usual.
+    void api.setBackEnabled(true);
+    expect(calls.length).toBe(3);
+    calls[2].resolve();
+    await vi.advanceTimersByTimeAsync(0);
   });
 });

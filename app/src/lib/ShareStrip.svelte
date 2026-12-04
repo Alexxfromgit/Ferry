@@ -119,7 +119,10 @@
     background: linear-gradient(180deg, #7a6573, #5d4a57);
   }
 
+  /* Unpositioned, so its ::after below covers the strip rather than the button (Android's
+     skin positions buttons, for their touch targets and ripples). */
   .open-btn {
+    position: static;
     min-width: 0;
     display: flex;
     align-items: baseline;
@@ -137,14 +140,9 @@
     background: transparent;
   }
 
-  /* The whole strip opens the ticket; the switch and the copy button sit above this. The
-     button stays unpositioned, so this covers the strip rather than the button, and Android's
-     touch-target sizing of buttons' ::after (m3.css) is undone here. Its ripple fills the
+  /* The whole strip opens the ticket; the switch and the copy button sit above this. Android's
+     touch-target sizing of buttons' ::after (m3.css) is undone here, and the ripple fills the
      strip (data-ripple-host). */
-  .open-btn {
-    position: static;
-  }
-
   .open-btn::after {
     content: "";
     position: absolute;
