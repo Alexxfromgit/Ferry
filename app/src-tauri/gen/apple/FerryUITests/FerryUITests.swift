@@ -239,6 +239,33 @@ final class FerryUITests: XCTestCase {
     XCTAssert(settles { !title.exists }, "Done didn't close the sheet")
   }
 
+  /// The page fits above the keyboard (Keyboard.swift): it ends where the keyboard starts, and
+  /// the field being typed in shows. On an iPhone, and in an iPad's phone-sized window, which
+  /// doesn't start at the screen's corner.
+  func testKeyboard() throws {
+    tab("Receive").tap()
+    let field = app.textFields["Paste a Ferry link"]
+    XCTAssert(field.waitForExistence(timeout: 10))
+    field.tap()
+    let keyboard = app.keyboards.firstMatch
+    guard keyboard.waitForExistence(timeout: 5) else {
+      throw XCTSkip("No keyboard on screen (the simulator uses the Mac's)")
+    }
+    // The keyboard and the page's new size animate.
+    sleep(1)
+    capture("keyboard")
+    let window = app.windows.firstMatch.frame
+    let page = app.webViews.firstMatch.frame
+    let top = min(window.maxY, keyboard.frame.minY)
+    // Frames are in screen points. The keyboard's own frame leaves out WebKit's form bar
+    // above it (about 85 points with its margin), which the page also clears.
+    XCTAssertLessThanOrEqual(page.maxY, top + 1, "The page goes under the keyboard: \(page) \(keyboard.frame)")
+    XCTAssertGreaterThan(page.maxY, top - 130, "The page is far shorter than the room above the keyboard")
+    XCTAssertGreaterThanOrEqual(page.minY, window.minY - 1, "The page moved up out of its window")
+    XCTAssertLessThanOrEqual(field.frame.maxY, page.maxY, "The field is under the keyboard")
+    XCTAssert(field.isHittable, "The field can't be reached")
+  }
+
   /// Seven taps on the version turn the developer options on, as on Android; they hide again.
   func testDeveloperOptions() throws {
     tab("Settings").tap()

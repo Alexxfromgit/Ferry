@@ -37,9 +37,17 @@
       guard let webview, let container = webview.superview else { return }
       var overlap: CGFloat = 0
       if let end = change.end {
-        // The keyboard's frame is in screen coordinates; the window fills the screen.
-        let keyboard = container.convert(end, from: nil)
-        overlap = max(0, container.bounds.maxY - keyboard.minY)
+        // The keyboard's frame is in its screen's coordinates. The window fills the screen on
+        // an iPhone, but on an iPad Ferry runs in a phone-sized window somewhere on it.
+        let keyboard =
+          if let screen = container.window?.windowScene?.screen {
+            container.convert(end, from: screen.coordinateSpace)
+          } else {
+            container.convert(end, from: nil)
+          }
+        if keyboard.intersects(container.bounds) {
+          overlap = max(0, container.bounds.maxY - keyboard.minY)
+        }
       }
       var frame = container.bounds
       frame.size.height -= overlap
