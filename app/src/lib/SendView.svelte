@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
+  import { pauseOffscreen } from "./ios/hero";
   import { open } from "./dialogs";
   import { flip } from "svelte/animate";
   import { slide } from "svelte/transition";
-  import { app, isAndroid, isMobile, setPinned, setShareLayout, share, shareFromPhone, type ShareLayout } from "./store.svelte";
+  import { app, isAndroid, isIos, isMobile, setPinned, setShareLayout, share, shareFromPhone, type ShareLayout } from "./store.svelte";
   import { bytes, exactCount } from "./format";
   import { onBack } from "./back.svelte";
   import { motion } from "./motion";
@@ -12,10 +13,14 @@
   import ShareTicket from "./ShareTicket.svelte";
   import Icon from "./m3/Icon.svelte";
   import SegmentedButton from "./m3/SegmentedButton.svelte";
+  import IosIcon from "./ios/Icon.svelte";
 
-  /** Android's list motion: items slide in and out, and the rest move over. Elsewhere the
+  /** The hero's aurora pauses out of sight (iPhone only; elsewhere there is none). */
+  const heroMotion = (node: HTMLElement) => (isIos() ? pauseOffscreen(node) : undefined);
+
+  /** Phones' list motion: items slide in and out, and the rest move over. On computers the
    *  lists change in place, as before. */
-  const listMotion = $derived(isAndroid() ? motion(300) : 0);
+  const listMotion = $derived(isMobile() ? motion(300) : 0);
 
   const layouts: { value: ShareLayout; label: string; icon: "view_agenda" | "view_list"; title: string }[] = [
     { value: "tickets", label: "Tickets", icon: "view_agenda", title: "Full tickets" },
@@ -91,7 +96,7 @@
   );
 </script>
 
-<section class="dock" aria-label="Share files">
+<section class="dock" class:ios-hero={isIos()} use:heroMotion aria-label="Share files">
   {#if isMobile()}
     <h1>Send files straight from this phone</h1>
     <p class="muted lede">
@@ -136,8 +141,10 @@
         </div>
       {:else}
       <div class="buttons">
-        <button class="primary" onclick={() => pick(false)}>Choose files</button>
-        <button onclick={() => pick(true)}>Choose a folder</button>
+        <button class="primary" onclick={() => pick(false)}>
+          {#if isIos()}<IosIcon name="file-plus" />{/if}Choose files
+        </button>
+        <button onclick={() => pick(true)}>{#if isIos()}<IosIcon name="folder-plus" />{/if}Choose a folder</button>
       </div>
       {/if}
       {#if app.panel && !app.pinned}
@@ -238,6 +245,120 @@
 </section>
 
 <style>
+  /* ---- iPhone: the choice of files is the hero's; the shares follow as cards ---- */
+  :global(.ios) .lede {
+    margin: 8px 0 20px;
+    font-size: var(--t-sm);
+  }
+
+  /* Under the hero, whose glass cards rule would otherwise frame the pier (it is .glass). */
+  :global(.ios .ios-hero) .pier {
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  :global(.ios .ios-hero) .pier.busy {
+    padding: 16px;
+    border-radius: var(--ios-r-l);
+    background: rgb(16 10 20 / 0.58);
+    box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.16);
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+  }
+
+  :global(.ios) .buttons {
+    display: grid;
+    gap: 10px;
+  }
+
+  :global(.ios) .list-head {
+    margin-bottom: 14px;
+  }
+
+  /* Tickets / Compact: an iOS segmented control. */
+  /* Its segments are 44-point targets; the capsule track (36) and the pill under the chosen
+     one (32) are drawn inside them, the size of iOS 26's segmented control. */
+  :global(.ios) .layout {
+    position: relative;
+    isolation: isolate;
+    gap: 0;
+    padding: 0 2px;
+    border: none;
+    background: none;
+  }
+
+  :global(.ios) .layout::before {
+    content: "";
+    position: absolute;
+    inset: 4px 0;
+    z-index: -2;
+    border-radius: 999px;
+    background: rgb(118 118 128 / 0.24);
+  }
+
+  :global(.ios) .layout button {
+    position: relative;
+    min-height: 44px;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--ios-fg);
+    font-size: var(--t-xs);
+    font-weight: 600;
+  }
+
+  :global(.ios) .layout button::before {
+    content: "";
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border-radius: 999px;
+    background: rgb(99 99 102 / 0.9);
+    box-shadow: 0 3px 8px rgb(0 0 0 / 0.12), 0 3px 1px rgb(0 0 0 / 0.04);
+    opacity: 0;
+    transform: scale(0.94);
+    transition:
+      opacity 220ms ease,
+      transform 360ms var(--ios-spring);
+  }
+
+  /* The chosen segment is shown by its pill alone, not the computer's pressed tint. */
+  :global(.ios) .layout button[aria-pressed="true"] {
+    border: none;
+    background: transparent;
+    color: var(--ios-fg);
+  }
+
+  :global(.ios) .layout button[aria-pressed="true"]::before {
+    opacity: 1;
+    transform: none;
+  }
+
+  :global(.ios) .empty.glass {
+    gap: 16px;
+    padding: 16px;
+    border-radius: var(--ios-r-l);
+    font-size: var(--t-sm);
+  }
+
+  :global(.ios) .empty img {
+    width: 64px;
+    height: 64px;
+    border-radius: 15px;
+    box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12);
+  }
+
+  :global(.ios) .strips,
+  :global(.ios) .tickets {
+    gap: 14px;
+  }
+
   /* ---- Android ---- */
   /* The FAB (in App.svelte) makes tickets from files; the pier holds only the folder button,
      or the copy's progress in a card while one is under way. */

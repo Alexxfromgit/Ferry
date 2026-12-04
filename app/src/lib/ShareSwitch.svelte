@@ -44,9 +44,11 @@
     padding: 0.25rem;
   }
 
-  .switch:hover:not(:disabled) {
-    background: #f3e6ef;
-    border-color: transparent;
+  @media (hover: hover) {
+    .switch:hover:not(:disabled) {
+      background: #f3e6ef;
+      border-color: transparent;
+    }
   }
 
   .track {
@@ -76,6 +78,35 @@
 
   [aria-checked="true"] .knob {
     transform: translateX(14px);
+  }
+
+  /* iPhone: an iOS switch's size and spring, in the ticket's colours. */
+  /* A 44-point target around a switch of UISwitch's size, 51 by 31. */
+  :global(.ios) .switch {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+
+  :global(.ios) .track {
+    flex: none;
+    width: 51px;
+    height: 31px;
+    background: #d9c6d2;
+  }
+
+  :global(.ios) .knob {
+    width: 27px;
+    height: 27px;
+    transition: transform 420ms var(--ios-spring);
+  }
+
+  :global(.ios) [aria-checked="true"] .track {
+    background: var(--ios-accent-fill);
+  }
+
+  :global(.ios) [aria-checked="true"] .knob {
+    transform: translateX(20px);
   }
 
   .text {

@@ -1,6 +1,7 @@
 /* Ferry on Android: Material 3, in Ferry's colours. Everything here is under `.m3`, which only
-   the Android build sets on <html> (see `init` in lib/store.svelte.ts); desktop and iPhone keep
-   the black glass of app.css. The colour roles come from m3-tokens.css (generated).
+   the Android build sets on <html> (see `init` in lib/store.svelte.ts); desktop keeps the black
+   glass of app.css, and the iPhone has its own skin (ios.css). The colour roles come from
+   m3-tokens.css (generated).
 
    Most of the app's own components follow without edits: app.css's tokens (--ink, --glass…)
    are remapped onto the M3 roles here. */

@@ -148,6 +148,149 @@ final class FerryUITests: XCTestCase {
     capture("settings-updates")
   }
 
+  /// The native tab bar: each tab opens its page and shows as selected; scrolling down shrinks
+  /// it to icons, and the open tab tapped again goes back to the top.
+  func testTabBar() throws {
+    for (name, text) in [
+      ("Send", "Choose files"), ("Settings", "Connections"), ("Receive", "Scan QR code"),
+    ] {
+      tab(name).tap()
+      let page = app.webViews.descendants(matching: .any)[text].firstMatch
+      XCTAssert(page.waitForExistence(timeout: 10), "\(name) didn't open")
+      XCTAssert(tab(name).isSelected, "\(name) isn't shown as the open tab")
+    }
+
+    tab("Settings").tap()
+    // The page's large title, not the tab's own words.
+    let top = app.webViews.staticTexts["Settings"].firstMatch
+    XCTAssert(top.waitForExistence(timeout: 10))
+    let item = tab("Settings")
+    let expanded = item.frame.height
+    // Web elements exist off screen too: scrolled means the end is on screen, the title not.
+    let about = app.staticTexts["Ferry by Oleksandr Rubtsov"]
+    for _ in 0..<6 where !about.isHittable { app.webViews.firstMatch.swipeUp() }
+    XCTAssert(settles { about.isHittable && !top.isHittable }, "Settings didn't scroll")
+    // The bar shrinks with a spring; give it time to settle.
+    let shrank = settles { item.frame.height < expanded }
+    capture("tab-bar-scrolled")
+    XCTAssert(shrank, "The tab bar didn't shrink on the way down (\(item.frame.height) of \(expanded))")
+
+    item.tap()
+    XCTAssert(settles { top.isHittable }, "Tapping the open tab didn't go back to the top")
+    capture("tab-bar-top")
+    // So does a tap on the status bar, as in any iOS app. (Not on an iPad, which shows the
+    // iPhone app in a window of its own, with the status bar outside it.)
+    guard !inIPadWindow else { return }
+    app.webViews.firstMatch.swipeUp()
+    app.webViews.firstMatch.swipeUp()
+    XCTAssert(settles { !top.isHittable }, "Settings didn't scroll again")
+    app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(
+      CGVector(dx: 0, dy: 8)
+    ).tap()
+    XCTAssert(settles { top.isHittable }, "Tapping the status bar didn't go back to the top")
+  }
+
+  /// Sheets close as iOS sheets do: pulled down, or with a tap on the page around them.
+  func testSheets() throws {
+    tab("Settings").tap()
+    let relay = app.webViews.staticTexts["My own relay"].firstMatch
+    scrollClear(relay)
+    relay.tap()
+    let howTo = app.buttons["How to"]
+    XCTAssert(howTo.waitForExistence(timeout: 5), "No relay guide to open")
+    scrollClear(howTo)
+    let title = app.webViews.staticTexts["Run your own relay"].firstMatch
+
+    // Pulled down from its title, the guide slides away.
+    howTo.tap()
+    XCTAssert(title.waitForExistence(timeout: 5), "The relay guide didn't open")
+    capture("sheet-open")
+    let start = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    start.press(
+      forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 320)),
+      withVelocity: .fast, thenHoldForDuration: 0)
+    XCTAssert(settles { !title.exists }, "Pulling the sheet down didn't close it")
+
+    // A tap above it, on the dimmed page, closes it too.
+    howTo.tap()
+    XCTAssert(title.waitForExistence(timeout: 5), "The relay guide didn't open again")
+    sleep(1)
+    // In the dimmed gap above the sheet's top edge (its title sits 24 points into it), below
+    // the status bar, and to the side, clear of an iPad window's controls at its top centre.
+    let above = title.frame.minY - 64
+    let statusBar: CGFloat = inIPadWindow ? 12 : 64
+    XCTAssertGreaterThan(above, app.windows.firstMatch.frame.minY + statusBar, "No room above the sheet")
+    // Frames are in screen points; on an iPad the app's window doesn't start at the corner.
+    XCUIApplication(bundleIdentifier: "com.apple.springboard").coordinate(withNormalizedOffset: .zero)
+      .withOffset(CGVector(dx: app.windows.firstMatch.frame.maxX - 40, dy: above)).tap()
+    XCTAssert(settles { !title.exists }, "A tap around the sheet didn't close it")
+
+    // A short pull springs back.
+    howTo.tap()
+    XCTAssert(title.waitForExistence(timeout: 5), "The relay guide didn't open a third time")
+    sleep(1)
+    let from = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+    from.press(
+      forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: 0, dy: 40)),
+      withVelocity: .slow, thenHoldForDuration: 0.3)
+    sleep(1)
+    XCTAssert(title.isHittable, "A short pull closed the sheet")
+    app.buttons["Done"].firstMatch.tap()
+    XCTAssert(settles { !title.exists }, "Done didn't close the sheet")
+  }
+
+  /// The page fits above the keyboard (Keyboard.swift): it ends where the keyboard starts, and
+  /// the field being typed in shows. On an iPhone, and in an iPad's phone-sized window, which
+  /// doesn't start at the screen's corner.
+  func testKeyboard() throws {
+    tab("Receive").tap()
+    let field = app.textFields["Paste a Ferry link"]
+    XCTAssert(field.waitForExistence(timeout: 10))
+    field.tap()
+    let keyboard = app.keyboards.firstMatch
+    guard keyboard.waitForExistence(timeout: 5) else {
+      throw XCTSkip("No keyboard on screen (the simulator uses the Mac's)")
+    }
+    // The keyboard and the page's new size animate.
+    sleep(1)
+    capture("keyboard")
+    let window = app.windows.firstMatch.frame
+    let page = app.webViews.firstMatch.frame
+    let top = min(window.maxY, keyboard.frame.minY)
+    // Frames are in screen points. The keyboard's own frame leaves out WebKit's form bar
+    // above it (about 85 points with its margin), which the page also clears.
+    XCTAssertLessThanOrEqual(page.maxY, top + 1, "The page goes under the keyboard: \(page) \(keyboard.frame)")
+    XCTAssertGreaterThan(page.maxY, top - 130, "The page is far shorter than the room above the keyboard")
+    XCTAssertGreaterThanOrEqual(page.minY, window.minY - 1, "The page moved up out of its window")
+    XCTAssertLessThanOrEqual(field.frame.maxY, page.maxY, "The field is under the keyboard")
+    XCTAssert(field.isHittable, "The field can't be reached")
+  }
+
+  /// Seven taps on the version turn the developer options on, as on Android; they hide again.
+  func testDeveloperOptions() throws {
+    tab("Settings").tap()
+    let version = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Version '")).firstMatch
+    let heading = app.webViews.staticTexts["Developer"].firstMatch
+    let hide = app.buttons["Hide developer options"]
+    // Left on by an earlier run: the taps would do nothing, so start from off.
+    if heading.exists {
+      scrollClear(hide)
+      hide.tap()
+      XCTAssert(settles { !heading.exists }, "The developer options didn't hide")
+    }
+    XCTAssert(version.waitForExistence(timeout: 10), "No version to tap")
+    scrollClear(version)
+    for _ in 0..<7 { version.tap() }
+    XCTAssert(
+      app.staticTexts["Developer options are on"].waitForExistence(timeout: 5), "No word that they're on")
+    XCTAssert(heading.waitForExistence(timeout: 5), "The developer options didn't appear")
+    scrollClear(hide)
+    sleep(1)
+    capture("developer-options")
+    hide.tap()
+    XCTAssert(settles { !heading.exists }, "The developer options didn't hide")
+  }
+
   /// Pick photos, share them, and keep sharing while the other side downloads.
   func testSend() throws {
     tab("Send").tap()
@@ -381,6 +524,16 @@ final class FerryUITests: XCTestCase {
     app.buttons.matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", name, "\(name) ")).firstMatch
   }
 
+  /// Whether `condition` holds within `timeout` seconds, for things that animate into place.
+  private func settles(within timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
+    let deadline = Date.now.addingTimeInterval(timeout)
+    while !condition() {
+      if Date.now > deadline { return false }
+      usleep(200_000)
+    }
+    return true
+  }
+
   private func env(_ name: String) -> String? {
     ProcessInfo.processInfo.environment[name].flatMap { $0.isEmpty ? nil : $0 }
   }
@@ -395,6 +548,27 @@ final class FerryUITests: XCTestCase {
       wide.isEmpty,
       "\(what) is wider than the screen: \(wide.prefix(5).map { "\($0.label) \($0.frame)" })",
       file: file, line: line)
+  }
+
+  /// On an iPad, which shows this iPhone app in a phone-sized window of its own.
+  private var inIPadWindow: Bool {
+    let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").frame
+    return app.windows.firstMatch.frame.width < screen.width - 1
+  }
+
+  /// Scroll the page until `element` is on screen and clear of the floating tab bar, which
+  /// would take a tap meant for it. Held drags, which move the page without a fling.
+  private func scrollClear(_ element: XCUIElement) {
+    let barTop = tab("Settings").frame.minY - 24
+    for _ in 0..<10 {
+      let frame = element.frame
+      if element.isHittable, frame.maxY < barTop, frame.minY > 120 { return }
+      let up = frame.maxY >= barTop || !element.isHittable && frame.minY > 0
+      let from = app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      from.press(
+        forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? -180 : 180)),
+        withVelocity: .default, thenHoldForDuration: 0.3)
+    }
   }
 
   private func capture(_ name: String) {

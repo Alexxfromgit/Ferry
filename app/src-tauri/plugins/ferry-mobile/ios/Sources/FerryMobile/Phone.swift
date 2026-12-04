@@ -6,6 +6,7 @@
   import Tauri
   import UIKit
   import UserNotifications
+  import WebKit
 
   /// What the transfer status (on Android, the notification) shows.
   struct TransferStatus: Equatable, Sendable {
@@ -22,6 +23,11 @@
   /// Events for Rust's `MobileEvent`.
   private struct Event: Encodable, Sendable {
     let type: String
+  }
+
+  private struct TabEvent: Encodable, Sendable {
+    let type = "tab"
+    let view: String
   }
 
   private struct SharedEvent: Encodable, Sendable {
@@ -46,6 +52,9 @@
     private var continued: ContinuedDownload?
     private var preview: PreviewSource?
     private var askedForNotifications = false
+    private lazy var chrome = ChromeHost()
+    private var keyboard: KeyboardFit?
+    private weak var webview: WKWebView?
     /// Tauri's root view controller.
     private var root: () -> UIViewController? = { nil }
 
@@ -58,6 +67,7 @@
 
     func start(root: @escaping () -> UIViewController?) {
       self.root = root
+      chrome.model.onSelect = { [weak self] view in self?.emit(TabEvent(view: view)) }
       background = Background { [weak self] phase in self?.backgroundChanged(phase) }
       live = LiveTransfer()
       live?.retryWhenActive()
@@ -307,6 +317,57 @@
       guard !askedForNotifications else { return }
       askedForNotifications = true
       UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    // ------------------------------------------------------------------ chrome
+
+    /// Show the tab bar as the page says. It goes over Tauri's view the first time: by then
+    /// the page is up, so that view is there.
+    func setChrome(_ args: ChromeArgs) {
+      if !chrome.installed, let root = root() {
+        repairSafeArea(of: root)
+        chrome.install(in: root, page: webview?.scrollView)
+      }
+      chrome.apply(args)
+    }
+
+    /// Tauri's window is made before it joins its scene, and a window that gets its scene
+    /// after its root view controller keeps the safe area it started with: turned sideways,
+    /// the page would still keep clear of a notch at the top (none there in landscape) and not
+    /// of the Dynamic Island at the side. Setting the root view controller again, now that the
+    /// window is in its scene, has UIKit follow the scene's orientation from then on (checked
+    /// on the simulator and an iPhone Air, iOS 26.7).
+    ///
+    /// The app is portrait only for now (project.yml), so this does nothing until a landscape
+    /// orientation is allowed again.
+    private func repairSafeArea(of root: UIViewController) {
+      let orientations =
+        Bundle.main.object(forInfoDictionaryKey: "UISupportedInterfaceOrientations") as? [String]
+        ?? []
+      guard orientations.contains(where: { $0.hasPrefix("UIInterfaceOrientationLandscape") }),
+        let window = root.view.window, window.windowScene != nil,
+        window.rootViewController === root
+      else { return }
+      window.rootViewController = nil
+      window.rootViewController = root
+    }
+
+    func fitKeyboard(_ webview: WKWebView) {
+      self.webview = webview
+      keyboard = KeyboardFit(webview)
+    }
+
+    /// Touch feedback, played from Ferry's view (iOS follows the System Haptics setting).
+    func haptic(_ kind: String) {
+      guard let view = root()?.view else { return }
+      switch kind {
+      case "confirm":
+        UINotificationFeedbackGenerator(view: view).notificationOccurred(.success)
+      case "reject":
+        UINotificationFeedbackGenerator(view: view).notificationOccurred(.error)
+      default:
+        UISelectionFeedbackGenerator(view: view).selectionChanged()
+      }
     }
 
     // ------------------------------------------------------------- utilities

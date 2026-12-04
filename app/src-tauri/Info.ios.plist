@@ -38,5 +38,8 @@
   </array>
   <key>UIStatusBarStyle</key>
   <string>UIStatusBarStyleLightContent</string>
+  <!-- Ferry is dark only: system sheets, pickers and alerts over it are dark too. -->
+  <key>UIUserInterfaceStyle</key>
+  <string>Dark</string>
 </dict>
 </plist>

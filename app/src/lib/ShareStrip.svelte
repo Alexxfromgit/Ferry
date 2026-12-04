@@ -136,8 +136,10 @@
     backdrop-filter: none;
   }
 
-  .open-btn:hover:not(:disabled) {
-    background: transparent;
+  @media (hover: hover) {
+    .open-btn:hover:not(:disabled) {
+      background: transparent;
+    }
   }
 
   /* The whole strip opens the ticket; the switch and the copy button sit above this. Android's
@@ -152,8 +154,10 @@
     transform: none;
   }
 
-  .strip:hover {
-    background: #fff;
+  @media (hover: hover) {
+    .strip:hover {
+      background: #fff;
+    }
   }
 
   .name {
@@ -263,9 +267,11 @@
     backdrop-filter: none;
   }
 
-  .copy:hover:not(:disabled) {
-    background: #f3e6ef;
-    border-color: #d8bfd0;
+  @media (hover: hover) {
+    .copy:hover:not(:disabled) {
+      background: #f3e6ef;
+      border-color: #d8bfd0;
+    }
   }
 
   /* Overall progress of everyone receiving, along the bottom edge. */
@@ -316,5 +322,11 @@
       padding: 0 0.3rem;
       justify-content: center;
     }
+  }
+
+  /* iPhone: the copy button is a 44-point target. */
+  :global(.ios) .copy {
+    min-width: 44px;
+    min-height: 44px;
   }
 </style>

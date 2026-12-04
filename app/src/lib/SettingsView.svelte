@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
+  import { backdropClick } from "./ios/sheet";
   import { onMount } from "svelte";
   import { writeText } from "@tauri-apps/plugin-clipboard-manager";
   import { open } from "./dialogs";
   import { api, message } from "./api";
-  import { app, isMobile, isPanelStyle, setDeveloper, toast } from "./store.svelte";
+  import { app, isIos, isMobile, isPanelStyle, setDeveloper, toast } from "./store.svelte";
   import {
     canUpdate as updatable,
     checkForUpdates,
@@ -15,6 +16,8 @@
     updates,
   } from "./updates.svelte";
   import type { Settings } from "./types";
+  import IosIcon from "./ios/Icon.svelte";
+  import type { IconName } from "./ios/icons.generated";
 
   let settings = $state<Settings | null>(null);
   let relayMode = $state<"default" | "custom" | "disabled">("default");
@@ -133,12 +136,16 @@
   }
 </script>
 
+{#snippet tile(name: IconName)}
+  {#if isIos()}<span class="ios-tile"><IosIcon {name} size={18} /></span>{/if}
+{/snippet}
+
 <h1>Settings</h1>
 
 <div class="groups">
   {#if settings}
     <section class="glass card">
-      <h2>Downloads</h2>
+      <h2>{@render tile("download")}Downloads</h2>
       {#if isMobile()}
         <p class="muted hint">
           {#if app.info?.platform === "ios"}
@@ -205,7 +212,7 @@
     {/if}
 
     <section class="glass card">
-      <h2>Appearance</h2>
+      <h2>{@render tile("palette")}Appearance</h2>
       <label class="check">
         <input type="checkbox" bind:checked={settings.showArtwork} onchange={persist} />
         <span>
@@ -216,7 +223,7 @@
     </section>
 
     <section class="glass card">
-      <h2>Connections</h2>
+      <h2>{@render tile("radio-tower")}Connections</h2>
       <p class="muted hint block">
         Ferry connects directly whenever the networks allow it. When they don't, an encrypted relay
         passes the data along.
@@ -302,7 +309,7 @@
 
   {/if}
   <section class="glass card">
-    <h2 id="updates-heading" tabindex="-1">Updates</h2>
+    <h2 id="updates-heading" tabindex="-1">{@render tile("refresh-cw")}Updates</h2>
     {#if updates.info && updates.info.support !== "appStore" && updates.info.support !== "microsoftStore"}
       <label class="check">
         <input
@@ -352,7 +359,7 @@
 
   {#if app.developer}
     <section class="glass card developer" aria-labelledby="developer-heading">
-      <h2 id="developer-heading">Developer</h2>
+      <h2 id="developer-heading">{@render tile("wrench")}Developer</h2>
       <div class="field">
         <span class="label">Device ID</span>
         <div class="value">
@@ -415,14 +422,8 @@
     bind:this={relayGuide}
     class="guide"
     aria-labelledby="guide-title"
-    onclick={(e) => {
-      // The dialog's own padding is the dialog too: close only for clicks outside its box.
-      if (e.target !== relayGuide || !relayGuide) return;
-      const box = relayGuide.getBoundingClientRect();
-      const inside =
-        e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom;
-      if (!inside) relayGuide.close();
-    }}
+    // The dialog's own padding is the dialog too: close only for clicks outside its box.
+    onclick={(e) => backdropClick(e, relayGuide) && relayGuide?.close()}
   >
     <h2 id="guide-title" tabindex="-1" bind:this={guideTitle}>Run your own relay</h2>
     <p class="muted">
@@ -470,6 +471,161 @@
 </div>
 
 <style>
+  /* ---- iPhone: a large title over inset grouped cards ---- */
+  :global(.ios) h1 {
+    margin: 4px 0 18px;
+    font-size: calc(34px * var(--ios-title));
+    letter-spacing: -0.015em;
+  }
+
+  :global(.ios) .groups {
+    gap: 14px;
+  }
+
+  :global(.ios) .card {
+    padding: 14px 16px 16px;
+    border-radius: var(--ios-r-l);
+    font-size: var(--t-sm);
+  }
+
+  /* Each card's title leads with its icon tile. */
+  :global(.ios) .card h2 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+    font-size: var(--t-md);
+  }
+
+  :global(.ios) .hint {
+    font-size: var(--t-xs);
+    line-height: 1.35;
+  }
+
+  /* On/off rows: the words lead, the switch trails, as in iOS's own Settings. */
+  :global(.ios) .check {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 0;
+    border-top: 1px solid var(--ios-sep);
+  }
+
+  :global(.ios) .check input,
+  :global(.ios) .radio input {
+    margin-top: 0;
+  }
+
+  :global(.ios) .radio {
+    align-items: center;
+    gap: 12px;
+    padding: 4px 0;
+  }
+
+  :global(.ios) fieldset {
+    gap: 10px;
+    margin-bottom: 6px;
+  }
+
+  :global(.ios) .relay-url {
+    margin-left: 34px;
+  }
+
+  :global(.ios) .path {
+    border: none;
+    border-radius: var(--ios-r-s);
+    background: var(--ios-s2);
+  }
+
+  :global(.ios) .restart {
+    color: var(--ios-warn);
+  }
+
+  /* About: the icon, name and version centred, as an iOS app's About. */
+  :global(.ios) .about:not(.artwork) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+    padding-top: 22px;
+  }
+
+  :global(.ios) .about:not(.artwork) .about-text h2 {
+    justify-content: center;
+  }
+
+  :global(.ios) .about .icon {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 12px;
+    border-radius: 16px;
+    box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 10px 30px -10px rgb(255 45 149 / 0.55);
+  }
+
+  :global(.ios) .about-text h2 {
+    font-size: var(--t-xl);
+  }
+
+  /* It sits in a line of text, so its 44-point target reaches past what shows. */
+  :global(.ios) .version-tap {
+    position: relative;
+    min-height: 0;
+    font-family: var(--display);
+  }
+
+  :global(.ios) .version-tap::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc(50% - 22px));
+  }
+
+  :global(.ios) .links {
+    justify-content: center;
+    gap: 4px;
+  }
+
+  /* Three links of one kind, in the accent colour, as an iOS about screen's. */
+  :global(.ios) .links button {
+    border: none;
+    background: transparent;
+    color: var(--ios-accent);
+    font-weight: 600;
+    min-height: 44px;
+    padding: 0 14px;
+  }
+
+  :global(.ios) .legal {
+    width: 100%;
+    border-top-color: var(--ios-sep);
+  }
+
+  :global(.ios) .guide,
+  :global(.ios) .reset-dialog {
+    font-size: var(--t-sm);
+  }
+
+  :global(.ios) .guide h2,
+  :global(.ios) .reset-dialog h2 {
+    font-size: var(--t-xl);
+  }
+
+  :global(.ios) .guide h3 {
+    color: var(--ios-accent);
+  }
+
+  :global(.ios) .guide .cmd {
+    border-radius: var(--ios-r-xs);
+    background: var(--ios-s2);
+  }
+
+  :global(.ios) .reset-actions {
+    gap: 10px;
+  }
+
+  :global(.ios) .reset-actions button {
+    flex: 1;
+  }
+
   /* ---- Android: M3 settings ---- */
   /* Sections: a small primary-coloured title over a card of rows. */
   :global(.m3) .card {

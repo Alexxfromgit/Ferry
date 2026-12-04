@@ -85,7 +85,9 @@ see [Releasing](docs/RELEASING.md#android). CI builds both channels as debug APK
 them with `scripts/android-release.mjs`, whose tests run with `node --test "scripts/*.test.mjs"`.
 
 To preview the phone layout in a browser, run `npm --prefix app run dev` and open
-`http://localhost:1420/?mobile` with the browser's device toolbar.
+`http://localhost:1420/?mobile` (Android) or `http://localhost:1420/?platform=ios` (iPhone) with
+the browser's device toolbar. The iPhone's tab bar is native, so the preview draws a stand-in;
+check the real one on a simulator.
 
 ## iOS
 
@@ -119,6 +121,17 @@ What lives where:
   extensions share, without UI, and has Swift Testing tests; `FerryMobile` is the plugin
   (pickers, Files, Quick Look, share sheets, background time, the Live Activity, background
   downloads).
+- **The look.** The pages are the shared Svelte UI with an iOS skin (`app/src/ios.css`, under
+  `<html class="ios">`; components branch on `isIos()` where the markup differs). The tab bar
+  is native SwiftUI Liquid Glass over the web view (`FerryMobile/Chrome.swift`): the page
+  sends what it shows with the `set_chrome` command, and taps come back as `ferry-tab` events.
+  In-page icons are Lucide, copied in by `node --experimental-strip-types
+  app/scripts/gen-ios-icons.ts`. Dialogs are sheets that close by swiping, tapping around
+  them, or Escape, all through `close()` (`lib/ios/sheet.ts`). Text follows the phone's text
+  size through `--ios-type` (`lib/ios/type.ts`); write iOS font sizes with the `--t-*` tokens,
+  not pixels. Controls are 44-point targets, as Apple's guidelines ask. The iPhone app is
+  portrait only (`Phone.repairSafeArea` is ready for when landscape returns), and an iPhone
+  app only (`TARGETED_DEVICE_FAMILY` 1): an iPad shows it in a phone-sized window.
 - **Extensions** in `gen/apple`: `FerryLiveActivity` (Lock Screen and Dynamic Island) and
   `FerryShare` ("Ferry" in other apps' share sheets). They share an App Group with the app.
 - **Info.plist.** iOS keys go in `app/src-tauri/Info.ios.plist`, which Tauri merges into

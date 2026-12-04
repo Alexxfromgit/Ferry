@@ -1,0 +1,6 @@
+# A pull request runs its own copy of the workflows (the CLA and PR title checks included), so
+# it could change a required check into one that always passes. Main's ruleset requires code
+# owner review: a pull request that changes the workflows, or the CLA itself, needs the
+# maintainer's approval before it merges.
+/.github/ @Alexxfromgit
+/CLA.md @Alexxfromgit

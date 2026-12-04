@@ -4,6 +4,7 @@ import "@fontsource-variable/recursive/full.css";
 import "./app.css";
 import "./m3-tokens.css";
 import "./m3.css";
+import "./ios.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 

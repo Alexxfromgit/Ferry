@@ -24,7 +24,13 @@
       // Only the page's own content area scrolls; the page as a whole doesn't bounce.
       webview.scrollView.bounces = false
       let manager = Unchecked(manager)
-      Task { @MainActor [phone] in phone.start { manager.value.viewController } }
+      let page = Unchecked(webview)
+      Task { @MainActor [phone] in
+        phone.start { manager.value.viewController }
+        // The page fits itself above the keyboard rather than being scrolled under the status
+        // bar.
+        phone.fitKeyboard(page.value)
+      }
     }
 
     /// Rust's event channel. Files shared to Ferry before it was set are delivered now.
@@ -98,6 +104,23 @@
       }
     }
 
+    /// The native tab bar (see `Chrome.swift`).
+    @objc func setChrome(_ invoke: Invoke) throws {
+      let args = try invoke.parseArgs(ChromeArgs.self)
+      respond(invoke) { phone in
+        phone.setChrome(args)
+        return Empty()
+      }
+    }
+
+    @objc func haptic(_ invoke: Invoke) throws {
+      let args = try invoke.parseArgs(HapticArgs.self)
+      respond(invoke) { phone in
+        phone.haptic(args.kind)
+        return Empty()
+      }
+    }
+
     /// Run `body` on the main actor and answer `invoke` with its result or its error.
     private func respond<T: Encodable & Sendable>(
       _ invoke: Invoke, _ body: @escaping @MainActor @Sendable (Phone) async throws -> T
@@ -156,6 +179,11 @@
 
   struct UrisArgs: Decodable, Sendable {
     let uris: [String]
+  }
+
+  struct HapticArgs: Decodable, Sendable {
+    /// Rust's `Haptic`: "tick", "confirm" or "reject".
+    let kind: String
   }
 
   /// What Rust's `TransferStatus` says, flattened next to `active`.
