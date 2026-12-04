@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import java.util.UUID
 
 /**
  * A foreground service that does no work itself: while it runs, Android keeps Ferry's process
@@ -50,15 +51,41 @@ class TransferService : Service() {
         if (intent?.action == ACTION_STOP_SHARING) {
             // The notification's button. Ferry turns its shares off, then updates or stops this.
             onAction?.invoke("stopSharing")
+            // Tapped as the service was going: this started a plain one, which would otherwise
+            // hold the wake and Wi-Fi locks. (Its own startId only: a start queued after it stays.)
+            synchronized(lock) { if (!running && !starting) stopSelf(startId) }
             return START_NOT_STICKY
         }
         synchronized(lock) {
             val content = latest
-            startForeground(
-                NOTIFICATION_ID,
-                build(this, content.title, content.text, content.progress, content.sharing),
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-            )
+            try {
+                // Every start through startForegroundService has to get here, stale ones too.
+                startForeground(
+                    NOTIFICATION_ID,
+                    build(this, content.title, content.text, content.progress, content.sharing),
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                )
+            } catch (e: IllegalStateException) {
+                // Android refused (ForegroundServiceStartNotAllowedException), as Android 15 does
+                // once data-sync services have used their six hours for the day: tell Ferry, as
+                // when that limit ends a running service.
+                starting = false
+                stopWanted = false
+                running = false
+                stopSelf()
+                onAction?.invoke("timeout")
+                return START_NOT_STICKY
+            }
+            if (intent?.getStringExtra(EXTRA_PROCESS) != PROCESS) {
+                // Asked for by an earlier Ferry process that ended before the service got here
+                // (restart() after a new device ID): Android hands such a start to the next one.
+                // Unless this process is using the service itself, it goes again.
+                if (!running && !starting) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
+                }
+                return START_NOT_STICKY
+            }
             running = true
             starting = false
             if (stopWanted) {
@@ -88,6 +115,9 @@ class TransferService : Service() {
                 .build(),
         )
         onAction?.invoke("timeout")
+        // Going: a show() before onDestroy starts it afresh (or is refused) rather than posting
+        // a notification no service is behind.
+        synchronized(lock) { running = false }
         stopSelf()
     }
 
@@ -103,14 +133,18 @@ class TransferService : Service() {
         private const val NOTIFICATION_ID = 7100
         private const val TIMEOUT_NOTIFICATION_ID = 7102
         private const val ACTION_STOP_SHARING = "com.xenvaultinteractive.ferry.mobile.STOP_SHARING"
+        /** Which Ferry process asked for a start (see onStartCommand). */
+        private const val EXTRA_PROCESS = "process"
+        private val PROCESS = UUID.randomUUID().toString()
         /** Matches Android 15's daily limit for data-sync services. */
         private const val MAX_HOLD_MS = 6L * 60 * 60 * 1000
 
         /** What the notification says. */
         private class Content(val title: String, val text: String, val progress: Int?, val sharing: Boolean)
 
-        /** Guards the state below: [show] and [stop] are called off the main thread, and the
-         *  service's own callbacks run on it. */
+        /** Guards the state below. Everything that touches it runs on the main thread today
+         *  (plugin commands and the service's callbacks alike); the lock keeps that from
+         *  mattering if a caller ever moves off it. */
         private val lock = Any()
 
         /** In the foreground, with its notification up. */
@@ -138,16 +172,19 @@ class TransferService : Service() {
         fun show(context: Context, title: String, text: String, progress: Int?, sharing: Boolean) {
             synchronized(lock) {
                 stopWanted = false
+                latest = Content(title, text, progress, sharing)
                 if (running) {
                     // Already in the foreground: just update the notification.
                     context.getSystemService(NotificationManager::class.java)
                         .notify(NOTIFICATION_ID, build(context, title, text, progress, sharing))
                     return
                 }
-                latest = Content(title, text, progress, sharing)
                 // On its way already: it shows the latest when it gets there.
                 if (starting) return
-                ContextCompat.startForegroundService(context, Intent(context, TransferService::class.java))
+                ContextCompat.startForegroundService(
+                    context,
+                    Intent(context, TransferService::class.java).putExtra(EXTRA_PROCESS, PROCESS),
+                )
                 // Only once that worked: Android refuses it while Ferry is in the background.
                 starting = true
             }
