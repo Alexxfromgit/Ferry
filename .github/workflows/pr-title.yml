@@ -1,8 +1,9 @@
 name: PR title
 
 # `pull_request`, not `pull_request_target`: GitHub blocks the latter in public repositories
-# by default since 2026-12-02, and this check needs no secrets or write access. A fork's
-# pull request runs its own copy of this file, so review changes to it there.
+# by default since 2026-12-02, and this check needs no secrets or write access. A pull
+# request runs its own copy of this file, so it could make the check pass whatever it holds:
+# .github/CODEOWNERS and main's ruleset make changes to it wait for the maintainer's review.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
