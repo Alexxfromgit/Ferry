@@ -44,6 +44,18 @@ export function releaseVelocity(samples: readonly (readonly [number, number])[],
   return dt > 0 ? (last[1] - first[1]) / dt : 0;
 }
 
+/** A finger that rested this long (milliseconds) before letting go let go still. */
+const REST_MS = 50;
+
+/** The speed a drag lets go at, `liftAt` the time the finger left: the speed of its last
+ *  moves, or none if the finger rested before leaving (touchmove stops while it rests, so the
+ *  moves alone would still say it was moving). */
+export function liftVelocity(samples: readonly (readonly [number, number])[], liftAt: number): number {
+  const last = samples.at(-1);
+  if (!last || liftAt - last[0] > REST_MS) return 0;
+  return releaseVelocity(samples);
+}
+
 /** A click at (x, y) landed outside `box`: on the dimmed page around a dialog (its
  *  ::backdrop, whose clicks go to the dialog), not on its own padding. */
 export function outside(box: { left: number; top: number; right: number; bottom: number }, x: number, y: number): boolean {
@@ -196,13 +208,9 @@ export function installSheets(): () => void {
     const { dialog, active, samples, startY } = drag;
     drag = null;
     if (!active) return;
-    // Where and when the finger left, so a pull held still before letting go measures as
-    // still, not as the last move's speed (touchmove stops while the finger rests).
-    const lift = e.changedTouches[0];
-    if (lift) samples.push([e.timeStamp, lift.clientY]);
-    const last = samples.at(-1)?.[1] ?? startY;
+    const last = e.changedTouches[0]?.clientY ?? samples.at(-1)?.[1] ?? startY;
     const offset = dragOffset(last - startY);
-    if (e.type === "touchend" && releaseCloses(offset, dialog.offsetHeight, releaseVelocity(samples))) {
+    if (e.type === "touchend" && releaseCloses(offset, dialog.offsetHeight, liftVelocity(samples, e.timeStamp))) {
       requestClose(dialog);
       // Kept open by its page: back into place.
       if (!closing.has(dialog)) settle(dialog);

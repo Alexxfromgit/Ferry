@@ -40,6 +40,9 @@
   async function scanQr() {
     if (receive.scanning) return;
     receive.scanning = true;
+    // Whether the flag is still this call's: it lets go once the camera closes, and a scan
+    // started while this one's link is checked must keep it.
+    let camera = true;
     try {
       const { Format, checkPermissions, requestPermissions, scan } = await import(
         "@tauri-apps/plugin-barcode-scanner"
@@ -56,6 +59,7 @@
       const result = await scan({ windowed: false, formats: [Format.QRCode] });
       // The camera is gone: the page (and the iPhone's tab bar) is back while the link is
       // checked, which shows on its own.
+      camera = false;
       receive.scanning = false;
       receive.link = result.content;
       await checkLink(result.content);
@@ -63,7 +67,7 @@
       // Backing out of the scanner is not an error worth showing.
       if (!/cancel/i.test(message(err))) receive.problem = { title: "Couldn't scan the code.", detail: message(err) };
     } finally {
-      receive.scanning = false;
+      if (camera) receive.scanning = false;
     }
   }
 

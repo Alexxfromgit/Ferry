@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 import { describe, expect, it } from "vitest";
-import { dragOffset, outside, releaseCloses, releaseVelocity } from "./sheet";
+import { dragOffset, liftVelocity, outside, releaseCloses, releaseVelocity } from "./sheet";
 
 describe("releaseCloses", () => {
   it("closes a sheet pulled a third of the way down, or 160 points on a tall one", () => {
@@ -50,19 +50,30 @@ describe("releaseVelocity", () => {
     expect(releaseVelocity([])).toBe(0);
     expect(releaseVelocity([[10, 40]])).toBe(0);
   });
+});
 
-  it("is still for a fast short pull held before letting go, so the sheet stays", () => {
-    const moves: [number, number][] = [
-      [0, 100],
-      [16, 120],
-      [32, 140],
-    ];
-    // Let go 10 ms after the last move: a flick, which closes.
-    expect(releaseVelocity([...moves, [42, 140]])).toBeGreaterThanOrEqual(0.5);
-    expect(releaseCloses(40, 600, releaseVelocity([...moves, [42, 140]]))).toBe(true);
-    // Let go half a second later, the finger where it was: no flick, and too short to close.
-    expect(releaseVelocity([...moves, [532, 140]])).toBe(0);
-    expect(releaseCloses(40, 600, releaseVelocity([...moves, [532, 140]]))).toBe(false);
+describe("liftVelocity", () => {
+  // A short flick at 0.55 points per millisecond, just over the flick speed.
+  const moves: [number, number][] = [
+    [0, 100],
+    [16, 108.8],
+    [32, 117.6],
+  ];
+
+  it("is the last moves' speed for a finger that leaves as it moves, touchend a little late or not", () => {
+    expect(liftVelocity(moves, 32)).toBeCloseTo(0.55);
+    expect(liftVelocity(moves, 48)).toBeCloseTo(0.55);
+    expect(releaseCloses(17.6, 600, liftVelocity(moves, 48))).toBe(true);
+  });
+
+  it("is still for a finger that rested before leaving, so a short pull stays", () => {
+    expect(liftVelocity(moves, 83)).toBe(0);
+    expect(liftVelocity(moves, 532)).toBe(0);
+    expect(releaseCloses(17.6, 600, liftVelocity(moves, 532))).toBe(false);
+  });
+
+  it("is still without moves", () => {
+    expect(liftVelocity([], 10)).toBe(0);
   });
 });
 

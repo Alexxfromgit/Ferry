@@ -45,7 +45,9 @@
           } else {
             container.convert(end, from: nil)
           }
-        if keyboard.intersects(container.bounds) {
+        // Only a keyboard along the bottom takes room; a floating one on an iPad sits over the
+        // page, as over any app.
+        if keyboard.intersects(container.bounds), keyboard.maxY >= container.bounds.maxY - 1 {
           overlap = max(0, container.bounds.maxY - keyboard.minY)
         }
       }

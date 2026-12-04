@@ -452,9 +452,14 @@
   </div>
   <!-- VoiceOver hears the words from these two regions, which stay mounted (a live region
        that comes and goes, or changes its role, isn't reliably announced): errors interrupt,
-       the rest waits its turn. The toast itself is for the eyes. -->
-  <div class="sr-only" role="status">{app.toast && !app.toast.error ? app.toast.text : ""}</div>
-  <div class="sr-only" role="alert">{app.toast?.error ? app.toast.text : ""}</div>
+       the rest waits its turn. The toast itself is for the eyes. Each toast's words are new
+       text, so the same message twice is heard twice. -->
+  <div class="sr-only" role="status">
+    {#key app.toast}{#if app.toast && !app.toast.error}<span>{app.toast.text}</span>{/if}{/key}
+  </div>
+  <div class="sr-only" role="alert">
+    {#key app.toast}{#if app.toast?.error}<span>{app.toast.text}</span>{/if}{/key}
+  </div>
   {#if app.toast}
     {#key app.toast}
       <div class="ios-toast" class:error={app.toast.error} aria-hidden="true">
