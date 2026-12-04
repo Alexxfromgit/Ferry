@@ -1,0 +1,520 @@
+/* Ferry on Android: Material 3, in Ferry's colours. Everything here is under `.m3`, which only
+   the Android build sets on <html> (see `init` in lib/store.svelte.ts); desktop and iPhone keep
+   the black glass of app.css. The colour roles come from m3-tokens.css (generated).
+
+   Most of the app's own components follow without edits: app.css's tokens (--ink, --glass…)
+   are remapped onto the M3 roles here. */
+
+.m3 {
+  /* Shape */
+  --md-shape-xs: 4px;
+  --md-shape-s: 8px;
+  --md-shape-m: 12px;
+  --md-shape-l: 16px;
+  --md-shape-xl: 28px;
+  --md-shape-full: 999px;
+
+  /* Motion */
+  --md-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --md-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --md-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --md-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --md-dur-short: 150ms;
+  --md-dur-medium: 300ms;
+  --md-dur-long: 450ms;
+
+  /* Elevation (dark theme: shadows are faint; surfaces carry the level) */
+  --md-elev-1: 0 1px 2px rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+  --md-elev-2: 0 1px 2px rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+  --md-elev-3: 0 4px 8px 3px rgb(0 0 0 / 0.15), 0 1px 3px rgb(0 0 0 / 0.3);
+
+  /* State layers */
+  --md-state-hover: 0.08;
+  --md-state-focus: 0.1;
+  --md-state-press: 0.1;
+
+  /* App bar and navigation bar heights, for content and floating things to clear them */
+  --m3-app-bar: 64px;
+  --m3-nav-bar: 80px;
+  /* What floating things (FAB, snackbar) sit above: the navigation bar, or with the rail on
+     wide screens, just the gesture area. */
+  --m3-bottom-inset: calc(var(--m3-nav-bar) + env(safe-area-inset-bottom));
+
+  /* app.css's tokens, as M3 roles */
+  /* --night stays Ferry's own: it's the page behind everything, matching the launch splash. */
+  --night-2: var(--md-sys-color-surface-container-low);
+  --glass: var(--md-sys-color-surface-container);
+  --glass-strong: var(--md-sys-color-surface-container-high);
+  --glass-edge: var(--md-sys-color-outline-variant);
+  --glass-shine: transparent;
+  --ink: var(--md-sys-color-on-surface);
+  --ink-soft: var(--md-sys-color-on-surface-variant);
+  --ink-faint: var(--md-sys-color-outline);
+  --magenta: var(--md-sys-color-primary-container);
+  --magenta-soft: color-mix(in srgb, var(--md-sys-color-primary) 14%, transparent);
+  --magenta-glow: transparent;
+  --magenta-deep: var(--md-sys-color-inverse-primary);
+  --relay: var(--md-sys-color-tertiary);
+  --danger: var(--md-sys-color-error);
+  --focus: var(--md-sys-color-primary);
+  /* Glass blur is costly in a WebView and isn't M3: surfaces are opaque tones instead. */
+  --blur: none;
+
+  /* Type: M3 roles in Recursive (sans, not casual) */
+  --t-xs: 0.75rem;
+  --t-sm: 0.875rem;
+  --t-md: 1rem;
+  --t-lg: 1.375rem;
+  --t-xl: 1.75rem;
+  --t-2xl: 2rem;
+
+  font-size: 16px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* An app, not a web page: a long press doesn't select the interface's words or offer to save
+   its pictures. What people may want to copy stays selectable: what they type, links, paths,
+   ticket numbers and commands (.code). */
+.m3 body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.m3 input,
+.m3 textarea,
+.m3 .code {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+.m3 img {
+  -webkit-user-drag: none;
+}
+
+@media (min-width: 600px) {
+  .m3 {
+    --m3-bottom-inset: env(safe-area-inset-bottom);
+  }
+}
+
+/* The keyboard is up (App.svelte): no navigation bar under what floats, and the keyboard
+   already covers the gesture area. */
+.m3.m3-keyboard {
+  --m3-bottom-inset: 0px;
+}
+
+/* Lists that sit in a pane (two panes from 840dp) lay their rows out by their own width, not
+   the window's: see the @container rules in DownloadRow, ShareTicket and ShareStrip. */
+.m3 .downloads,
+.m3 .tickets,
+.m3 .strips {
+  container-type: inline-size;
+}
+
+/* Headings: headline-medium for a page's title (shown as the large app bar), title-large for
+   sections. M3 titles are medium weight, not bold. */
+.m3 h1 {
+  font-size: var(--t-xl);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+.m3 h2 {
+  font-size: var(--t-lg);
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+
+/* A phone on its side (compact height, where the app bar goes): the page's heading and intro
+   take less of the little height there is. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .m3 h1 {
+    font-size: var(--t-lg);
+    line-height: 1.3;
+  }
+
+  .m3 .lede {
+    font-size: var(--t-sm);
+  }
+}
+
+.m3 .h-count {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Surfaces: what was glass is a filled card. */
+.m3 .glass {
+  background: var(--md-sys-color-surface-container-low);
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* ---- Buttons ----
+   Ferry's classes map onto M3's button types:
+     .primary        filled
+     .tonal          filled tonal
+     (plain)         outlined
+     .quiet          text
+   All are 40dp pills with a state layer; the ripple comes from lib/m3/ripple.ts. */
+.m3 button {
+  position: relative;
+  min-height: 40px;
+  padding: 0 1.5rem;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-shape-full);
+  background-color: transparent;
+  color: var(--md-sys-color-primary);
+  font-size: 0.875rem;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  transition:
+    background-color var(--md-dur-short) var(--md-ease-standard),
+    box-shadow var(--md-dur-short) var(--md-ease-standard),
+    color var(--md-dur-short) var(--md-ease-standard);
+}
+
+.m3 button.primary {
+  border-color: transparent;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  box-shadow: none;
+}
+
+.m3 button.tonal {
+  border-color: transparent;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.m3 button.quiet {
+  padding: 0 0.75rem;
+  border-color: transparent;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+}
+
+.m3 button.danger {
+  color: var(--md-sys-color-error);
+}
+
+/* Hover: a layer of the content colour over the container. Only where something can hover:
+   on a touchscreen it would stay lit after a tap. */
+@media (hover: hover) {
+  .m3 button:hover:not(:disabled),
+  .m3 button.primary:hover:not(:disabled),
+  .m3 button.quiet:hover:not(:disabled) {
+    border-color: var(--md-sys-color-outline-variant);
+    background-image: linear-gradient(
+      color-mix(in srgb, currentColor calc(var(--md-state-hover) * 100%), transparent) 0 0
+    );
+    box-shadow: none;
+  }
+
+  .m3 button.primary:hover:not(:disabled),
+  .m3 button.tonal:hover:not(:disabled),
+  .m3 button.quiet:hover:not(:disabled) {
+    border-color: transparent;
+  }
+
+  .m3 button.primary:hover:not(:disabled) {
+    background-color: var(--md-sys-color-primary);
+    box-shadow: var(--md-elev-1);
+  }
+}
+
+.m3 button:focus-visible {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+.m3 button:disabled {
+  opacity: 1;
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) 38%, transparent);
+  border-color: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+}
+
+.m3 button.primary:disabled,
+.m3 button.tonal:disabled {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 12%, transparent);
+}
+
+.m3 button.quiet:disabled {
+  border-color: transparent;
+}
+
+/* An icon inside a button: 18dp, and the button's padding tightens on that side. */
+.m3 button > .m3-icon:first-child {
+  margin-inline: -0.25rem 0.5rem;
+  vertical-align: -0.2em;
+}
+
+/* Icon buttons: 40dp circles with a 24dp icon. */
+.m3 button.icon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0;
+  border-color: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3 button.icon:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.m3 button.icon > .m3-icon:first-child {
+  margin: 0;
+}
+
+/* Touch targets: at least 48dp, as Android's accessibility guidelines ask, whatever a
+   control's visual size (M3's 40dp buttons, icon buttons, the compact switch). The target
+   grows invisibly around the control's centre; controls already that big are unchanged. */
+.m3 button::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 48px);
+  height: max(100%, 48px);
+  transform: translate(-50%, -50%);
+}
+
+/* ---- Ripple (lib/m3/ripple.ts) ---- */
+.m3-ripple-host {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.m3-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: var(--md-state-press);
+  transform: scale(0);
+  animation: m3-ripple 450ms var(--md-ease-standard) forwards;
+}
+
+.m3-ripple.out {
+  transition: opacity 300ms linear;
+  opacity: 0;
+}
+
+@keyframes m3-ripple {
+  to {
+    transform: scale(1);
+  }
+}
+
+/* ---- Text fields: outlined ---- */
+.m3 input[type="text"],
+.m3 input[type="url"],
+.m3 input[type="password"] {
+  min-height: 56px;
+  padding: 0 1rem;
+  background: transparent;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-shape-xs);
+  box-shadow: none;
+  caret-color: var(--md-sys-color-primary);
+}
+
+.m3 input[type="text"]:focus,
+.m3 input[type="url"]:focus,
+.m3 input[type="password"]:focus {
+  border-color: var(--md-sys-color-primary);
+  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
+  outline: none;
+}
+
+.m3 input::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.m3 input[type="radio"] {
+  accent-color: var(--md-sys-color-primary);
+  width: 20px;
+  height: 20px;
+}
+
+/* On/off settings are M3 switches: still checkboxes underneath, for keyboards, screen readers
+   and the code that binds them. */
+.m3 input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border: 2px solid var(--md-sys-color-outline);
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-surface-container-highest);
+  cursor: pointer;
+  transition:
+    background-color var(--md-dur-short) linear,
+    border-color var(--md-dur-short) linear;
+}
+
+.m3 input[type="checkbox"]::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--md-sys-color-outline);
+  transform: translateY(-50%);
+  transition:
+    left var(--md-dur-medium) var(--md-ease-emphasized),
+    width var(--md-dur-medium) var(--md-ease-emphasized),
+    height var(--md-dur-medium) var(--md-ease-emphasized),
+    background-color var(--md-dur-short) linear;
+}
+
+.m3 input[type="checkbox"]:checked {
+  border-color: var(--md-sys-color-primary);
+  background: var(--md-sys-color-primary);
+}
+
+.m3 input[type="checkbox"]:checked::before {
+  left: 22px;
+  width: 24px;
+  height: 24px;
+  background: var(--md-sys-color-on-primary)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath fill='%23ff479b' d='m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z'/%3E%3C/svg%3E")
+    center / 16px no-repeat;
+}
+
+.m3 input[type="checkbox"]:active:not(:disabled)::before {
+  width: 28px;
+  height: 28px;
+  left: 2px;
+}
+
+.m3 input[type="checkbox"]:checked:active:not(:disabled)::before {
+  left: 18px;
+}
+
+.m3 input[type="checkbox"]:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.m3 input[type="checkbox"]:focus-visible {
+  outline: 3px solid var(--md-sys-color-secondary);
+  outline-offset: 2px;
+}
+
+/* ---- Linear progress: a primary indicator on a tonal track, with the stop dot ---- */
+.m3 .bar {
+  position: relative;
+  height: 4px;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-secondary-container);
+  overflow: visible;
+}
+
+.m3 .bar::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
+}
+
+.m3 .bar > span {
+  position: relative;
+  z-index: 1;
+  border-radius: var(--md-shape-full);
+  background: var(--md-sys-color-primary);
+  box-shadow: none;
+}
+
+/* ---- Dialogs: basic M3 dialog ----
+   Headline-small title, 24dp padding, and text buttons for the actions (M3 dialogs don't use
+   filled ones); the confirming action keeps the primary colour, at the end. */
+.m3 dialog h2 {
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 2rem;
+}
+
+.m3 dialog button.primary {
+  border-color: transparent;
+  background: transparent;
+  color: var(--md-sys-color-primary);
+}
+
+@media (hover: hover) {
+  .m3 dialog button.primary:hover:not(:disabled) {
+    background-color: transparent;
+    box-shadow: none;
+  }
+}
+
+.m3 dialog button.primary:disabled {
+  background: transparent;
+}
+
+.m3 dialog {
+  border: none;
+  border-radius: var(--md-shape-xl);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-elev-3);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.m3 dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+.m3 dialog[open] {
+  animation: m3-dialog-in var(--md-dur-medium) var(--md-ease-emphasized-decelerate);
+}
+
+@keyframes m3-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
+}
+
+/* ---- Predictive back: whatever is about to close follows the gesture (lib/back.svelte.ts) ---- */
+.m3 [data-back-target] {
+  transform-origin: 50% 50%;
+  transform: translateX(calc(var(--back-progress, 0) * var(--back-edge, 1) * 8px))
+    scale(calc(1 - var(--back-progress, 0) * 0.1));
+}
+
+.m3 :focus-visible {
+  outline-color: var(--md-sys-color-secondary);
+}
+
+/* The icon element (lib/m3/Icon.svelte) */
+.m3-icon {
+  display: inline-block;
+  flex: none;
+  fill: currentColor;
+}

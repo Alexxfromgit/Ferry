@@ -2,10 +2,25 @@
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
   import { open } from "./dialogs";
-  import { app, isMobile, setPinned, setShareLayout, share, shareFromPhone } from "./store.svelte";
+  import { flip } from "svelte/animate";
+  import { slide } from "svelte/transition";
+  import { app, isAndroid, isMobile, setPinned, setShareLayout, share, shareFromPhone, type ShareLayout } from "./store.svelte";
   import { bytes, exactCount } from "./format";
+  import { onBack } from "./back.svelte";
+  import { motion } from "./motion";
   import ShareStrip from "./ShareStrip.svelte";
   import ShareTicket from "./ShareTicket.svelte";
+  import Icon from "./m3/Icon.svelte";
+  import SegmentedButton from "./m3/SegmentedButton.svelte";
+
+  /** Android's list motion: items slide in and out, and the rest move over. Elsewhere the
+   *  lists change in place, as before. */
+  const listMotion = $derived(isAndroid() ? motion(300) : 0);
+
+  const layouts: { value: ShareLayout; label: string; icon: "view_agenda" | "view_list"; title: string }[] = [
+    { value: "tickets", label: "Tickets", icon: "view_agenda", title: "Full tickets" },
+    { value: "compact", label: "Compact", icon: "view_list", title: "One line per ticket" },
+  ];
 
   /** The share opened from the compact list, if any (one at a time). */
   let expanded = $state<string | null>(null);
@@ -23,11 +38,30 @@
     expanded = expanded === id ? null : id;
   }
 
+  /** The opened share while it's on the page: in the compact list, and not removed. `expanded`
+   *  outlives both (back in the compact list, the share is open again), so Back and Escape
+   *  follow this instead, and aren't spent closing something no longer there. */
+  const opened = $derived(
+    app.shareLayout === "compact" && expanded !== null && app.shares.some((s) => s.id === expanded)
+      ? expanded
+      : null,
+  );
+
+  // Android's Back closes an opened ticket.
+  $effect(() => {
+    const id = opened;
+    if (id && isAndroid())
+      return onBack(
+        () => (expanded = null),
+        () => document.querySelector<HTMLElement>(`[data-share="${id}"] .opened`),
+      );
+  });
+
   function closeOnEscape(e: KeyboardEvent) {
-    if (e.key === "Escape" && expanded && !(e.target as Element | null)?.closest("dialog")) {
+    if (e.key === "Escape" && opened && !(e.target as Element | null)?.closest("dialog")) {
       // Handled here, so the tray panel doesn't also hide.
       e.preventDefault();
-      const id = expanded;
+      const id = opened;
       expanded = null;
       // Return focus to the strip that was opened.
       queueMicrotask(() =>
@@ -78,7 +112,7 @@
     </p>
   {/if}
 
-  <div class="pier glass">
+  <div class="pier glass" class:busy={!!app.importing}>
   {#if app.importing}
     <div class="importing" aria-live="polite">
       <p>
@@ -96,10 +130,16 @@
     <!-- The hint sits on its own line, so the buttons stay put when it changes (pinning the
          panel shortens it). -->
     <div class="actions">
+      {#if isAndroid()}
+        <div class="buttons">
+          <button class="tonal" onclick={() => pick(true)}><Icon name="create_new_folder" size={18} />Choose a folder</button>
+        </div>
+      {:else}
       <div class="buttons">
         <button class="primary" onclick={() => pick(false)}>Choose files</button>
         <button onclick={() => pick(true)}>Choose a folder</button>
       </div>
+      {/if}
       {#if app.panel && !app.pinned}
         <p class="muted hint">
           or <button class="link" onclick={pinFromHint}>pin Ferry</button> and drop them here
@@ -116,7 +156,9 @@
       Shared now
       {#if app.shares.length > 0}<span class="h-count">{exactCount(app.shares.length)}</span>{/if}
     </h2>
-    {#if app.shares.length > 0}
+    {#if app.shares.length > 0 && isAndroid()}
+      <SegmentedButton label="List layout" options={layouts} value={app.shareLayout} onchange={setShareLayout} />
+    {:else if app.shares.length > 0}
       <div class="layout" role="group" aria-label="List layout">
         <button
           class="quiet"
@@ -153,7 +195,9 @@
   {#if app.shares.length === 0}
     <!-- With the artwork on, the mascot behind the page is this screen's illustration. -->
     <div class="empty" class:glass={app.showArtwork !== true} class:bare={app.showArtwork === true}>
-      {#if app.showArtwork !== true}
+      {#if app.showArtwork !== true && isAndroid()}
+        <span class="empty-icon"><Icon name="qr_code_2" size={36} /></span>
+      {:else if app.showArtwork !== true}
         <img src="/ferry-icon.png" alt="" width="96" height="96" />
       {/if}
       <p class="muted">
@@ -165,12 +209,17 @@
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <ul class="strips" aria-label="Tickets" onkeydown={closeOnEscape}>
       {#each app.shares as s (s.id)}
-        <li data-share={s.id} class:open={expanded === s.id}>
+        <li
+          data-share={s.id}
+          class:open={expanded === s.id}
+          animate:flip={{ duration: listMotion }}
+          transition:slide={{ duration: listMotion }}
+        >
           <div class="strip-wrap">
             <ShareStrip share={s} activity={app.activity[s.id]} open={expanded === s.id} ontoggle={() => toggle(s.id)} />
           </div>
           {#if expanded === s.id}
-            <div class="opened">
+            <div class="opened" transition:slide={{ duration: listMotion }}>
               <ShareTicket share={s} activity={app.activity[s.id]} />
             </div>
           {/if}
@@ -180,13 +229,57 @@
   {:else}
     <div class="tickets">
       {#each app.shares as s (s.id)}
-        <ShareTicket share={s} activity={app.activity[s.id]} />
+        <div animate:flip={{ duration: listMotion }} transition:slide={{ duration: listMotion }}>
+          <ShareTicket share={s} activity={app.activity[s.id]} />
+        </div>
       {/each}
     </div>
   {/if}
 </section>
 
 <style>
+  /* ---- Android ---- */
+  /* The FAB (in App.svelte) makes tickets from files; the pier holds only the folder button,
+     or the copy's progress in a card while one is under way. */
+  :global(.m3) .pier {
+    border: none;
+    border-radius: var(--md-shape-l);
+    padding: 0;
+    background: none;
+  }
+
+  :global(.m3) .pier.busy {
+    padding: 16px;
+    background: var(--md-sys-color-surface-container-low);
+  }
+
+  :global(.m3) .list-head {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  :global(.m3) .empty.glass {
+    padding: 20px;
+    border-radius: var(--md-shape-l);
+  }
+
+  .empty-icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--md-shape-l);
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+  }
+
+  :global(.m3) .strip-wrap,
+  :global(.m3) li.open .strip-wrap {
+    filter: none;
+  }
+
+  /* ---- Everywhere ---- */
   .dock {
     max-width: 62ch;
     margin-bottom: 2.75rem;

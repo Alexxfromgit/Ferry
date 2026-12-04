@@ -2,6 +2,8 @@
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
 import "@fontsource-variable/recursive/full.css";
 import "./app.css";
+import "./m3-tokens.css";
+import "./m3.css";
 import { mount } from "svelte";
 import App from "./App.svelte";
 

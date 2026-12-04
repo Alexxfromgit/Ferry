@@ -1,9 +1,22 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md. -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount } from "svelte";
   import { fade } from "svelte/transition";
-  import { activeDownloadCount, app, init, isMobile, receive, setPinned, splashing, toast, type View } from "./lib/store.svelte";
+  import {
+    activeDownloadCount,
+    app,
+    init,
+    isAndroid,
+    isMobile,
+    navigate,
+    receive,
+    setPinned,
+    shareFromPhone,
+    splashing,
+    toast,
+    type View,
+  } from "./lib/store.svelte";
   import { compactCount, exactCount } from "./lib/format";
   import { api, message } from "./lib/api";
   import SendView from "./lib/SendView.svelte";
@@ -13,6 +26,17 @@
   import Scene, { type SceneMode } from "./lib/Scene.svelte";
   import Splash from "./lib/Splash.svelte";
   import { motion } from "./lib/motion";
+  import { listen } from "@tauri-apps/api/event";
+  import { canGoBack, endPreview, goBack, onBack, previewBack, watchDialogs } from "./lib/back.svelte";
+  import { haptic } from "./lib/haptics";
+  import Fab from "./lib/m3/Fab.svelte";
+  import Icon from "./lib/m3/Icon.svelte";
+  import Navigation from "./lib/m3/Navigation.svelte";
+  import Snackbar from "./lib/m3/Snackbar.svelte";
+  import TopAppBar from "./lib/m3/TopAppBar.svelte";
+  import type { NavItem } from "./lib/m3/nav";
+  import { onPageScroll, page, resetPageScroll, SHORT, WIDE } from "./lib/m3/page.svelte";
+  import { installRipples } from "./lib/m3/ripple";
 
 
   onMount(() => {
@@ -58,8 +82,8 @@
   }
 
   async function viewUpdate() {
-    app.view = "settings";
-    await tick();
+    // Settings may come in through a view transition, after navigate() returns.
+    await navigate("settings");
     document.getElementById("updates-heading")?.focus();
   }
 
@@ -83,6 +107,133 @@
       return { level: "local", text: "Reachable on this network only" };
     return { level: "off", text: "Offline" };
   });
+
+  // ---- Android: Material 3 ----
+
+  const NAV_ICONS = {
+    send: ["send", "send-fill"],
+    receive: ["download", "download-fill"],
+    settings: ["settings", "settings-fill"],
+  } as const;
+
+  const navItems = $derived<NavItem[]>(
+    tabs.map((tab) => ({
+      id: tab.id,
+      label: tab.label,
+      icon: NAV_ICONS[tab.id][0],
+      activeIcon: NAV_ICONS[tab.id][1],
+      badge: badges[tab.id].n > 0 ? compactCount(badges[tab.id].n) : undefined,
+      badgeText: badges[tab.id].n > 0 ? badgeText(badges[tab.id]) : undefined,
+    })),
+  );
+
+  let scroller = $state<HTMLElement | null>(null);
+
+  function select(view: View) {
+    if (view === app.view) {
+      // Tapping the current destination goes back to its top, as Android apps do.
+      scroller?.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    haptic("tick");
+    navigate(view);
+  }
+
+  /** Follow a media query while the Android skin is up. */
+  function media(query: string, set: (matches: boolean) => void) {
+    $effect(() => {
+      if (!isAndroid()) return;
+      const list = matchMedia(query);
+      const changed = () => set(list.matches);
+      changed();
+      list.addEventListener("change", changed);
+      return () => list.removeEventListener("change", changed);
+    });
+  }
+
+  /** Wide windows (tablets, phones on their side) get the rail instead of the bottom bar. */
+  const matches = (query: string) => typeof matchMedia === "function" && matchMedia(query).matches;
+  let wide = $state(matches(WIDE));
+  media(WIDE, (m) => (wide = m));
+  /** Phones on their side are short as well: the rail holds the status, so the top app bar
+   *  would be an empty strip taking a sixth of the height. It goes; the page's heading stays. */
+  let short = $state(matches(SHORT));
+  media(SHORT, (m) => (short = m));
+  const appBar = $derived(!(wide && short));
+  /** The on-screen keyboard is up. The bottom navigation bar and the floating button step
+   *  aside while it is, as in Android's own apps, rather than ride on top of it and leave
+   *  the field being typed in a sliver of the screen. Android says so (MainActivity, which
+   *  lifts the page above the keyboard): the page's own height can't tell the keyboard from
+   *  split screen making the window shorter. */
+  let keyboard = $state(false);
+  $effect(() => {
+    if (!isAndroid()) return;
+    const stop = listen<boolean>("ferry-keyboard", ({ payload }) => (keyboard = payload));
+    return () => void stop.then((unlisten) => unlisten());
+  });
+  $effect(() => {
+    document.documentElement.classList.toggle("m3-keyboard", keyboard);
+  });
+
+  /** Send's floating button: in the rail on wide windows, over the content otherwise. M3
+   *  doesn't disable a FAB: while files are being copied it goes, and the page shows the copy. */
+  const fab = $derived(app.view === "send" && !app.importing);
+
+  function chooseFiles() {
+    void shareFromPhone("files");
+  }
+
+  // Each destination opens at its top.
+  $effect(() => {
+    void app.view;
+    if (scroller) scroller.scrollTop = 0;
+    resetPageScroll();
+  });
+
+  $effect(() => {
+    if (!isAndroid()) return;
+    const stopRipples = installRipples();
+    const stopDialogs = watchDialogs();
+    // Switches and radio buttons tick as they change.
+    const tick = (e: Event) => {
+      const input = e.target as HTMLInputElement;
+      if (input.type === "checkbox" || input.type === "radio") haptic("tick");
+    };
+    document.addEventListener("change", tick);
+    return () => {
+      stopRipples();
+      stopDialogs();
+      document.removeEventListener("change", tick);
+    };
+  });
+
+  // Back from another tab returns to Receive, where phones open; Back from there leaves.
+  $effect(() => {
+    if (isAndroid() && app.view !== "receive") return onBack(() => navigate("receive"), () => scroller);
+  });
+
+  // Ferry takes Back only while something in it is open to go back from; otherwise Back is
+  // the activity's, which sends Ferry to the background.
+  $effect(() => {
+    if (isAndroid()) void api.setBackEnabled(canGoBack()).catch(() => {});
+  });
+
+  type BackGesture = { phase: "started" | "progress" | "cancelled" | "invoked"; progress: number; edge: 1 | -1 };
+  $effect(() => {
+    if (!isAndroid()) return;
+    const stop = listen<BackGesture>("ferry-back", ({ payload }) => {
+      // Nothing left to close (it closed another way as Back came in): hand Back to the
+      // system again, so the next press leaves Ferry rather than doing nothing.
+      if (payload.phase === "invoked") {
+        if (!goBack()) void api.setBackEnabled(false).catch(() => {});
+      }
+      else if (payload.phase === "cancelled") endPreview();
+      else previewBack(payload.progress, payload.edge);
+    });
+    return () => void stop.then((unlisten) => unlisten());
+  });
+
+  const reachIcon = $derived(reach.level === "on" ? "public" : reach.level === "local" ? "wifi" : "cloud_off");
 </script>
 
 <!-- Neon light streaks behind the glass, after the app icon's backdrop. -->
@@ -116,6 +267,81 @@
   <Scene mode={sceneMode} phone={narrow} panel={app.panel} />
 {/if}
 
+{#snippet railFab()}
+  <Fab icon="note_add" label="Choose files" placement="rail" onclick={chooseFiles} />
+{/snippet}
+
+{#if isAndroid()}
+  <div class="m3-shell" class:wide inert={splashing()}>
+    {#if wide}
+      <Navigation variant="rail" items={navItems} current={app.view} onselect={select} header={fab ? railFab : undefined}>
+        {#snippet footer()}
+          <span class="rail-reach" data-level={reach.level} title={reach.text}>
+            <Icon name={reachIcon} />
+            <span class="sr-only">{reach.text}</span>
+          </span>
+        {/snippet}
+      </Navigation>
+    {/if}
+    <main
+      class="m3-main"
+      class:bare={!appBar}
+      bind:this={scroller}
+      onscroll={(e) => onPageScroll(e.currentTarget.scrollTop)}
+    >
+      {#if appBar}
+        <TopAppBar
+          title={tabs.find((t) => t.id === app.view)?.label ?? ""}
+          scrolled={page.scrolled}
+          collapsed={page.collapsed}
+        >
+          {#snippet actions()}
+            {#if !wide}
+              <button
+                class="icon reach-button"
+                data-level={reach.level}
+                aria-label={reach.text}
+                title={reach.text}
+                onclick={() => toast(reach.text)}
+              >
+                <Icon name={reachIcon} />
+              </button>
+            {/if}
+          {/snippet}
+        </TopAppBar>
+      {:else}
+        <!-- No app bar: what scrolls up passes under the status bar, so a strip of the bar's
+             colour comes in behind the status icons once it does, keeping them legible. -->
+        <div class="status-scrim" class:scrolled={page.scrolled} aria-hidden="true"></div>
+      {/if}
+      <div class="m3-content" class:fab-room={app.view === "send" && !wide} class:panes={app.view !== "settings"}>
+        {#if updates.info?.readyVersion && app.view !== "settings"}
+          <div class="m3-update" role="status">
+            <Icon name="download_done" />
+            <span>Ferry {updates.info.readyVersion} is ready to install.</span>
+            <button class="quiet" onclick={viewUpdate}>View</button>
+          </div>
+        {/if}
+        {#if app.view === "send"}
+          <SendView />
+        {:else if app.view === "receive"}
+          <ReceiveView />
+        {:else}
+          <SettingsView />
+        {/if}
+      </div>
+    </main>
+    {#if !wide && !keyboard}
+      <Navigation variant="bar" items={navItems} current={app.view} onselect={select} />
+    {/if}
+    <!-- Outside the scrolling page: the predictive-back preview transforms that, which would
+         otherwise carry a fixed button along with it. -->
+    {#if fab && !wide && !keyboard}
+      <Fab icon="note_add" label="Choose files" extended={page.extended} onclick={chooseFiles} />
+    {/if}
+  </div>
+  <Snackbar aboveFab={fab && !wide} />
+{:else}
 <div
   class="shell"
   class:phone={isMobile()}
@@ -137,7 +363,7 @@
             class:active={app.view === tab.id}
             aria-current={app.view === tab.id ? "page" : undefined}
             title={badges[tab.id].n > 0 ? badgeText(badges[tab.id]) : undefined}
-            onclick={() => (app.view = tab.id)}
+            onclick={() => navigate(tab.id)}
           >
             {tab.label}
             {#if badges[tab.id].n > 0}
@@ -212,6 +438,7 @@
     {app.toast.text}
   </div>
 {/if}
+{/if}
 
 {#if app.dragging}
   <!-- Shown while files are dragged over the window; the drop itself goes to Tauri. Screen
@@ -232,6 +459,146 @@
 {/if}
 
 <style>
+  /* ---- Android (Material 3) shell ---- */
+  .m3-shell {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: 100%;
+  }
+
+  .m3-shell.wide {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .m3-main {
+    /* Not the desktop shell's padding: the app bar spans the width; content pads itself. */
+    padding: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    view-transition-name: m3-content;
+  }
+
+  .m3-content {
+    padding: 4px calc(16px + env(safe-area-inset-right)) 24px calc(16px + env(safe-area-inset-left));
+  }
+
+  .wide .m3-content {
+    padding: 8px calc(24px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) 24px;
+  }
+
+  .status-scrim {
+    position: sticky;
+    z-index: 4;
+    top: 0;
+    height: env(safe-area-inset-top);
+    margin-bottom: calc(-1 * env(safe-area-inset-top));
+    background: transparent;
+    transition: background-color var(--md-dur-medium) var(--md-ease-standard);
+  }
+
+  .status-scrim.scrolled {
+    background: var(--md-sys-color-surface-container);
+  }
+
+  /* No app bar (a phone on its side): the content starts under the status bar. */
+  .bare .m3-content {
+    padding-top: calc(16px + env(safe-area-inset-top));
+  }
+
+  /* Expanded windows (M3: 840dp and up): Send and Receive in two panes, what you act on at
+     the start and the list beside it. */
+  @media (min-width: 840px) {
+    .m3-content.panes {
+      display: grid;
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: 32px;
+      align-items: start;
+    }
+
+    .m3-content.panes > :global(*) {
+      min-width: 0;
+    }
+
+    .m3-content.panes > .m3-update {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* Room under the last item for the floating button. */
+  .m3-content.fab-room {
+    padding-bottom: 96px;
+  }
+
+  .reach-button[data-level="on"],
+  .rail-reach[data-level="on"] {
+    color: var(--md-sys-color-primary);
+  }
+
+  .reach-button[data-level="local"],
+  .rail-reach[data-level="local"] {
+    color: var(--md-sys-color-tertiary);
+  }
+
+  .rail-reach {
+    display: grid;
+    place-items: center;
+    color: var(--md-sys-color-on-surface-variant);
+  }
+
+  .m3-update {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 8px 8px 8px 16px;
+    border-radius: var(--md-shape-m);
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    font-size: var(--t-sm);
+  }
+
+  .m3-update span {
+    flex: 1;
+  }
+
+  /* The neon streaks stay, quieter behind M3's surfaces. */
+  :global(.m3) .backdrop {
+    opacity: 0.4;
+  }
+
+  /* Tab changes: M3's fade through. The old page fades out quickly; the new one fades in and
+     settles from slightly smaller. Everything else (the bars) stays put. */
+  :global(::view-transition-old(root)),
+  :global(::view-transition-new(root)) {
+    animation: none;
+  }
+
+  :global(::view-transition-old(m3-content)) {
+    animation: 90ms cubic-bezier(0.4, 0, 1, 1) both m3-fade-out;
+  }
+
+  :global(::view-transition-new(m3-content)) {
+    animation: 210ms cubic-bezier(0, 0, 0.2, 1) 90ms both m3-fade-in;
+  }
+
+  @keyframes -global-m3-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes -global-m3-fade-in {
+    from {
+      opacity: 0;
+      transform: scale(0.92);
+    }
+  }
+
+  /* ---- Desktop, tray panel and iPhone ---- */
   .backdrop {
     position: fixed;
     inset: 0;

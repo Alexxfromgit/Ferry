@@ -36,6 +36,17 @@ const INCOMING_EVENT: &str = "ferry-incoming";
 const STAGING_EVENT: &str = "ferry-staging";
 /// Something to tell the user that didn't come from a command (payload: the text).
 const NOTICE_EVENT: &str = "ferry-notice";
+/// Android's back gesture, while Ferry takes it (payload: [`BackGesture`]; see `android_ui.rs`).
+const BACK_EVENT: &str = "ferry-back";
+/// Android's on-screen keyboard came up or went away (payload: whether it's up).
+const KEYBOARD_EVENT: &str = "ferry-keyboard";
+
+#[derive(Clone, Serialize)]
+struct BackGesture {
+    phase: tauri_plugin_ferry_mobile::BackPhase,
+    progress: f32,
+    edge: i8,
+}
 /// Shown when the phone stops letting Ferry share in the background.
 #[cfg(target_os = "android")]
 const TIMEOUT_NOTICE: &str = "Android ended background sharing for today, so Ferry turned your \
@@ -295,6 +306,24 @@ fn on_mobile_event(app: &AppHandle, event: MobileEvent) {
         }
         MobileEvent::BackgroundEnded => {
             app.emit(NOTICE_EVENT, BACKGROUND_NOTICE).ok();
+        }
+        MobileEvent::Back {
+            phase,
+            progress,
+            edge,
+        } => {
+            app.emit(
+                BACK_EVENT,
+                BackGesture {
+                    phase,
+                    progress,
+                    edge,
+                },
+            )
+            .ok();
+        }
+        MobileEvent::Keyboard { shown } => {
+            app.emit(KEYBOARD_EVENT, shown).ok();
         }
         MobileEvent::StageProgress {
             done_bytes,

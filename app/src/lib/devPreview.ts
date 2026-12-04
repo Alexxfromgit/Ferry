@@ -104,7 +104,7 @@ const fakeQr = (() => {
 
 // ?empty starts with nothing shared or downloaded; ?slow makes starting take 2 seconds, longer
 // than the startup intro.
-// ?mobile previews the phone build; ?panel the Windows tray panel (view it at 420×680).
+// ?mobile previews the phone build (Android); ?panel the Windows tray panel (view it at 420×680).
 const params = new URLSearchParams(location.search);
 const empty = params.has("empty");
 const slow = params.has("slow");
@@ -127,6 +127,14 @@ const settings = {
 };
 
 export function installDevPreview() {
+  // ?view=send|receive|settings opens on that tab once started (e.g. for screenshots).
+  const view = params.get("view");
+  if (view === "send" || view === "receive" || view === "settings") {
+    void import("./store.svelte").then(({ app }) => {
+      const go = () => (app.ready ? (app.view = view) : setTimeout(go, 50));
+      go();
+    });
+  }
   mockWindows("main");
   mockIPC(
     (cmd, args) => {

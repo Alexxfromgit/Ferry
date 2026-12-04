@@ -56,6 +56,8 @@ export const api = {
   takeIncoming: () => invoke<string[][]>("take_incoming"),
   shareItems: (uris: string[]) => invoke<ShareInfo>("share_items", { uris }),
   shareLink: (id: string) => invoke<void>("share_link", { id }),
+  // Android only: Back goes to Ferry while something in it is open (see back.svelte.ts).
+  setBackEnabled: (enabled: boolean) => setBackEnabled(enabled),
   // Windows tray panel: pinned, it stays open when focus moves away; held, a dialog is up.
   setPanelPinned: (pinned: boolean) => invoke<void>("set_panel_pinned", { pinned }),
   panelHold: (held: boolean) => invoke<void>("panel_hold", { held }),
@@ -67,6 +69,62 @@ export const api = {
   /** Developer option: a new device key. Returns true when Ferry is restarting to use it. */
   resetDeviceId: () => invoke<boolean>("reset_device_id"),
 };
+
+/** How long a request may take before the next one goes anyway, so that one which never
+ *  answers can't leave Back stuck as it was. */
+export const BACK_TIMEOUT_MS = 2000;
+
+/** What Back should do, and the requests telling the phone so (see `setBackEnabled`). */
+let backWanted = false;
+let backSending = false;
+let backSent: Promise<void> = Promise.resolve();
+
+/** Tell the phone whether Ferry takes Back, one request at a time. Each request runs on its
+ *  own thread on the native side, so two at once could land in either order, and a stale
+ *  "off" after a dialog opened would send Ferry to the background instead of closing it.
+ *  While one is under way, later calls only change what's wanted, which is sent once that one
+ *  is done, so the phone always ends up with the latest. Resolves once the phone has been
+ *  asked for the latest (it applies requests in the order they arrive); rejects if that last
+ *  request failed or didn't answer in time. */
+function setBackEnabled(enabled: boolean): Promise<void> {
+  backWanted = enabled;
+  if (!backSending) {
+    backSending = true;
+    backSent = sendBack();
+  }
+  return backSent;
+}
+
+async function sendBack(): Promise<void> {
+  let sent: boolean | undefined;
+  let failed = false;
+  let failure: unknown;
+  try {
+    while (sent !== backWanted) {
+      sent = backWanted;
+      try {
+        await withTimeout(invoke<void>("set_back_enabled", { enabled: sent }), BACK_TIMEOUT_MS);
+        failed = false;
+      } catch (err) {
+        failed = true;
+        failure = err;
+      }
+    }
+  } finally {
+    // Cleared after the last check, with nothing in between: a later call starts afresh.
+    backSending = false;
+  }
+  if (failed) throw failure;
+}
+
+/** `promise`, or a failure once `ms` have passed without it settling. */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(`No answer in ${ms} ms`), ms);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
 
 /** Errors from commands arrive as plain strings. */
 export function message(err: unknown): string {

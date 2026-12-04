@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
+import { flushSync, tick } from "svelte";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { api, message } from "./api";
 import { plural } from "./format";
+import { enableHaptics, haptic } from "./haptics";
 import type { AppInfo, DownloadInfo, FerryEvent, NodeStatus, Preview, SaveState, ShareActivity, ShareInfo, WindowStyle } from "./types";
 
 export type View = "send" | "receive" | "settings";
@@ -128,6 +130,7 @@ export function activeDownloadCount(): number {
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function toast(text: string, error = false) {
+  if (error) haptic("reject");
   app.toast = { text, error };
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => (app.toast = null), error ? 6000 : 2800);
@@ -135,6 +138,7 @@ export function toast(text: string, error = false) {
 
 function upsertDownload(download: DownloadInfo) {
   const i = app.downloads.findIndex((d) => d.id === download.id);
+  if (i >= 0 && download.status === "completed" && app.downloads[i].status !== "completed") haptic("confirm");
   if (i >= 0) app.downloads[i] = download;
   else app.downloads.unshift(download);
 }
@@ -252,6 +256,7 @@ async function makeShare(create: () => Promise<ShareInfo>, copying: boolean): Pr
   try {
     const created = await create();
     const left = created.skippedCount ?? 0;
+    haptic("confirm");
     toast(
       left > 0
         ? `Sharing ${created.name}. ${plural(left, "item was", "items were")} left out; see the ticket.`
@@ -438,6 +443,30 @@ export function isMobile(): boolean {
   return app.info?.mobile ?? false;
 }
 
+/** Android draws the Material 3 skin (m3.css), keyed on `<html class="m3">`. */
+export function isAndroid(): boolean {
+  return app.info?.platform === "android";
+}
+
+/** Switch tabs. On Android the content cross-fades through, as M3 tabs do, where the WebView
+ *  supports view transitions and motion isn't reduced. Resolves once the new view is on the
+ *  page, for whatever is to be focused in it. */
+export function navigate(view: View): Promise<void> {
+  if (app.view === view) return Promise.resolve();
+  const animate =
+    isAndroid() &&
+    "startViewTransition" in document &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!animate) {
+    app.view = view;
+    return tick();
+  }
+  // The transition changes the view a frame or so later, once it has captured the old one.
+  const transition = document.startViewTransition(() => flushSync(() => (app.view = view)));
+  // Never rejects: callers don't wait for it. A view that failed to show is still reported.
+  return transition.updateCallbackDone.catch((err) => console.error(err));
+}
+
 /** Where a phone keeps received files, as people call it there. */
 export function downloadsName(): string {
   return app.info?.platform === "ios" ? "Files" : "Downloads";
@@ -451,6 +480,8 @@ export function savedLocation(location: string): string {
 
 async function initRest() {
   app.info = await api.appInfo();
+  globalThis.document?.documentElement.classList.toggle("m3", isAndroid());
+  enableHaptics(isAndroid());
   if (isMobile()) app.view = "receive";
   if (isMobile()) {
     await listen("ferry-saved", () => void loadSaved());

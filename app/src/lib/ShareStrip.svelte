@@ -49,7 +49,7 @@
     </svg>
   </span>
 
-  <button class="open-btn" aria-expanded={open} onclick={ontoggle} title={open ? "Show less" : "Show the full ticket"}>
+  <button class="open-btn" data-ripple-host=".strip" aria-expanded={open} onclick={ontoggle} title={open ? "Show less" : "Show the full ticket"}>
     <span class="name">{share.name}</span>
     <span class="meta">{bytes(share.totalSize)} · {plural(share.fileCount, "file")}</span>
   </button>
@@ -119,7 +119,10 @@
     background: linear-gradient(180deg, #7a6573, #5d4a57);
   }
 
+  /* Unpositioned, so its ::after below covers the strip rather than the button (Android's
+     skin positions buttons, for their touch targets and ripples). */
   .open-btn {
+    position: static;
     min-width: 0;
     display: flex;
     align-items: baseline;
@@ -137,11 +140,16 @@
     background: transparent;
   }
 
-  /* The whole strip opens the ticket; the switch and the copy button sit above this. */
+  /* The whole strip opens the ticket; the switch and the copy button sit above this. Android's
+     touch-target sizing of buttons' ::after (m3.css) is undone here, and the ripple fills the
+     strip (data-ripple-host). */
   .open-btn::after {
     content: "";
     position: absolute;
     inset: 0;
+    width: auto;
+    height: auto;
+    transform: none;
   }
 
   .strip:hover {
@@ -275,6 +283,23 @@
     height: 100%;
     background: linear-gradient(90deg, var(--magenta-deep), var(--magenta));
     transition: width 240ms linear;
+  }
+
+  /* Android: the same, by the list's own width (a pane on wide screens). */
+  @container (max-width: 620px) {
+    :global(.m3) .strip {
+      --stub: 3rem;
+      -webkit-mask: none;
+      mask: none;
+    }
+    :global(.m3) .number,
+    :global(.m3) .meta {
+      display: none;
+    }
+    :global(.m3) .stub {
+      padding: 0 0.3rem;
+      justify-content: center;
+    }
   }
 
   @media (max-width: 620px) {
