@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.5.0](https://github.com/Alexxfromgit/Ferry/compare/v0.4.0...v0.5.0) (2026-12-04)
+
+
+### Features
+
+* **android:** give the Android app a Material 3 look ([#49](https://github.com/Alexxfromgit/Ferry/issues/49)) ([d569dd9](https://github.com/Alexxfromgit/Ferry/commit/d569dd95806e48358414678cf18c50b14633af3c))
+* **ios:** give the iPhone app an iOS 26 look with a Liquid Glass tab bar ([#51](https://github.com/Alexxfromgit/Ferry/issues/51)) ([81277b6](https://github.com/Alexxfromgit/Ferry/commit/81277b63d72f171f8e45bc3d45273e428ed93c96))
+* publish the Windows app to the Microsoft Store ([#50](https://github.com/Alexxfromgit/Ferry/issues/50)) ([d2206d2](https://github.com/Alexxfromgit/Ferry/commit/d2206d2119c7796d3017c4dd0081e78a55494d2f))
+* tidy Settings and tickets, add developer options and a relay guide ([#48](https://github.com/Alexxfromgit/Ferry/issues/48)) ([4114be9](https://github.com/Alexxfromgit/Ferry/commit/4114be9b49c52d66176de91be01d1b5a227b3613))
+
+
+### Bug Fixes
+
+* **android:** don't crash when a transfer ends as it starts ([#60](https://github.com/Alexxfromgit/Ferry/issues/60)) ([2324951](https://github.com/Alexxfromgit/Ferry/commit/2324951ceef8d17190d4b2af88bdda071807cf14))
+* read out every toast to screen readers ([#53](https://github.com/Alexxfromgit/Ferry/issues/53)) ([6ee81b7](https://github.com/Alexxfromgit/Ferry/commit/6ee81b7cf31b3496dfc280f8cf80d1f72a624625))
+* **release:** fix the Mac and iPhone release builds ([#43](https://github.com/Alexxfromgit/Ferry/issues/43)) ([85e9190](https://github.com/Alexxfromgit/Ferry/commit/85e9190bad7c14087f3672416db073521303b941))
+
 ## [0.4.0](https://github.com/Alexxfromgit/Ferry/compare/v0.3.0...v0.4.0) (2026-11-30)
 
 
