@@ -2,7 +2,8 @@
 
 Use the issue forms for bugs and feature requests. Use sample files when reporting a transfer
 problem and redact tickets, device IDs, IP addresses, and personal paths from public reports.
-For vulnerabilities, follow the [security policy](SECURITY.md).
+For vulnerabilities, follow the [security policy](SECURITY.md). Everyone taking part in the project
+follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Develop locally
 
