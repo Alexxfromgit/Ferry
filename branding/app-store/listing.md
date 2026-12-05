@@ -23,14 +23,14 @@ HOW IT WORKS
 • Choose photos, videos or files, or share them to Ferry from any app with the Share button.
 • Ferry makes a ticket: a link and a QR code.
 • Send the link however you like, or let someone scan the code. The recipient opens it in Ferry, previews what's inside, and downloads directly from your iPhone.
-• Watch each person's progress on the ticket, and in the Dynamic Island and on the Lock Screen.
+• Watch each person's progress on the ticket, and the transfer in the Dynamic Island and on the Lock Screen.
 • Turn sharing off whenever you want to stop access.
 
 RECEIVING
 • Scan the QR code on the sender's screen, paste a link, or open a .ferry ticket file.
 • See the file names and sizes before you download.
 • Received files are saved in the Files app, under On My iPhone › Ferry.
-• Downloads carry on in the background, and interrupted ones resume where they stopped.
+• Downloads can carry on in the background, and interrupted ones resume where they stopped.
 
 PRIVATE BY DESIGN
 • Transfers are end-to-end encrypted between the two devices.
@@ -49,9 +49,9 @@ GOOD TO KNOW
 
 Ferry is free and open source under the GPL-3.0 license, made by Oleksandr Rubtsov.
 
-## Keywords (max 100, comma-separated, no spaces; words in the name count already)
+## Keywords (max 100, comma-separated, no spaces; words in the name and subtitle count already)
 
-send,share,encrypted,secure,large,video,photos,folder,qr,link,p2p,wifi,relay,desktop,pc
+send,share,secure,large,video,photos,folder,qr,link,p2p,wifi,relay,desktop,pc,laptop,direct
 
 ## What's New (first release)
 
@@ -63,7 +63,7 @@ Primary: Utilities. Secondary: Productivity.
 
 ## URLs
 
-- Support URL: https://github.com/Alexxfromgit/Ferry/issues
+- Support URL: https://ferry.xenvaultinteractive.com/support
 - Marketing URL: https://ferry.xenvaultinteractive.com
 - Privacy policy URL: https://ferry.xenvaultinteractive.com/privacy
 
@@ -87,7 +87,15 @@ policies. The privacy policy describes all of this, and how long each item is ke
 
 ## Age rating
 
-4+ (no objectionable content; Ferry has no browser or content of its own).
+4+. The questionnaire's answers (check them against its current wording):
+
+- Every content description (violence, mature themes, medical, alcohol and drugs, gambling and
+  so on): None. Ferry has no content of its own.
+- Unrestricted web access: No. It opens only Ferry links; files open in other apps.
+- User-generated content: No. Files go privately from one device to another, chosen by the
+  two people; nothing is public, listed or discoverable.
+- Messaging and chat: No. Advertising: No. Contests: No. Gambling: No.
+- Parental controls and age assurance: No.
 
 ## Screenshots
 

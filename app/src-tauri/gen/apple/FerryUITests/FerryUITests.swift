@@ -14,6 +14,8 @@ import XCTest
 /// - `FERRY_BIG_LINK`: a share big enough to watch in the background (testBackgroundDownload).
 /// - `FERRY_SHOTS`: a folder for screenshots (optional; they are always attached to the result).
 /// - `FERRY_SEND_WAIT`: seconds to keep a share on for the other side to download (testSend).
+/// - `FERRY_STORE_LINK`: a share to receive for the App Store screenshots (testStoreScreenshots,
+///   run by `scripts/ios-store-screenshots.sh`).
 @MainActor
 final class FerryUITests: XCTestCase {
   private var app: XCUIApplication!
@@ -512,19 +514,20 @@ final class FerryUITests: XCTestCase {
   }
 
   /// App Store screenshots: the screens of the listing, with real transfers, as `store-*.png`
-  /// in `FERRY_SHOTS`. Only run by scripts/ios-store-screenshots.sh, which sets
+  /// in `FERRY_SHOTS` (next to the numbered frames every test writes). Only run by scripts/ios-store-screenshots.sh, which sets
   /// `FERRY_STORE_LINK` (a share to receive) and starts two downloads of the phone's share once
   /// its link is in `FERRY_SHOTS/phone-link.txt`; `FERRY_SEND_WAIT` is how long to give them
   /// before the screenshots (seconds).
   func testStoreScreenshots() throws {
     guard let link = env("FERRY_STORE_LINK"), let shots = env("FERRY_SHOTS") else {
-      throw XCTSkip("Only for scripts/ios-store-screenshots.sh (TEST_RUNNER_FERRY_STORE_LINK)")
+      throw XCTSkip(
+        "Only for scripts/ios-store-screenshots.sh (TEST_RUNNER_FERRY_STORE_LINK and TEST_RUNNER_FERRY_SHOTS)")
     }
     let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 
     // Send: share two items, and hand their link to the script. Copied links don't reach
     // `simctl pbpaste`, so it comes from the ticket's QR code.
-    // Just after launch, a tap on the native tab bar can come before the page listens for it.
+    // Just after launch, a tap on the native tab bar can miss it while it springs in.
     let choose = app.buttons["Choose files"]
     for _ in 0..<6 where !choose.exists {
       tab("Send").tap()
@@ -547,7 +550,7 @@ final class FerryUITests: XCTestCase {
     sleep(1)
 
     // The ticket, with the script's two receivers downloading.
-    sleep(UInt32(Int(env("FERRY_SEND_WAIT") ?? "") ?? 10))
+    sleep(env("FERRY_SEND_WAIT").flatMap(UInt32.init) ?? 10)
     // The heading carries the count of shares ("Shared now 1").
     let sharedNow = app.webViews.firstMatch.descendants(matching: .any)
       .matching(NSPredicate(format: "label BEGINSWITH 'Shared now'")).firstMatch
@@ -576,6 +579,7 @@ final class FerryUITests: XCTestCase {
       }
       _ = stop.waitForExistence(timeout: 3)
     }
+    XCTAssert(stop.exists, "The Live Activity didn't expand")
     sleep(1)
     storeCapture("live-activity")
     app.activate()
@@ -632,7 +636,6 @@ final class FerryUITests: XCTestCase {
       grid.element(boundBy: grid.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
       _ = share.waitForExistence(timeout: 5)
     }
-    if !share.exists { storeCapture("debug-photos") }
     XCTAssert(share.exists, "No Share button in Photos")
     share.tap()
     sleep(2)

@@ -37,7 +37,7 @@ To record it again: use a file of at least 1.5 GB so the transfer runs long enou
 Description:
 
 ```
-Ferry is an app for sending files directly between your own devices. This video shows how Ferry for Android uses a foreground service of type dataSync (FOREGROUND_SERVICE_DATA_SYNC). It was recorded for the Google Play foreground service declaration.
+Ferry is an app for sending files directly from one device to another. This video shows how Ferry for Android uses a foreground service of type dataSync (FOREGROUND_SERVICE_DATA_SYNC). It was recorded for the Google Play foreground service declaration.
 
 Part 1 – Receiving a file
 • The user opens a Ferry link and starts downloading a 1.8 GB file.

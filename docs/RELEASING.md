@@ -375,7 +375,7 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   hands over to `ferry://`.
 - **Listing artwork.** [The App Store listing](../branding/app-store/listing.md) gives the upload
   order for the finished 1206×2622 and 1320×2868 iPhone galleries, product page header, and
-  search artwork. Run `scripts/ios-store-screenshots.sh` to recapture the source frames on
+  search artwork. Run `scripts/ios-store-screenshots.sh` (needs ffmpeg and jq) to recapture the source frames on
   iPhone 17 and iPhone 17 Pro Max simulators with real sample transfers and a 9:41 status bar.
   Use the script’s output as input for the artwork and export the finished galleries as opaque
   JPEGs at the original dimensions.
@@ -386,7 +386,7 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   Availability**, leave France out. Adding France later means uploading that declaration,
   then setting the key to `YES` with the `ITSEncryptionExportComplianceCode` Apple gives back.
 - **App privacy and review.** App Store Connect needs a privacy policy URL and the app privacy
-  answers. Reviewers can only try receiving with a sender online: keep a share running during
+  answers, both in [the listing](../branding/app-store/listing.md#app-privacy). Reviewers can only try receiving with a sender online: keep a share running during
   review and put its link in the review notes.
 
 ## Microsoft Store (Windows)

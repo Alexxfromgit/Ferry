@@ -9,7 +9,8 @@
 #
 # Runs on one simulator per App Store size, iPhone 17 Pro Max (1320×2868) and iPhone 17
 # (1206×2622): its own "Ferry Store …" ones, erased first; or FERRY_STORE_SIMULATORS="<udid>…"
-# (not erased). The frames go to
+# (not erased, so the sample video and picture stay in their Photos). Needs ffmpeg and jq.
+# The frames go to
 # FERRY_UI_OUT/<width>x<height> (default: a new temporary folder). Use them as source frames
 # for the artwork in branding/app-store/screenshots/ (see docs/RELEASING.md).
 set -euo pipefail
@@ -44,9 +45,19 @@ simulator() {
     udid=$(xcrun simctl list devices available -j |
         jq -r --arg name "$name" '[.devices[] | .[] | select(.name == $name)][0].udid // empty')
     [[ -n "$udid" ]] || udid=$(xcrun simctl create "$name" "$1")
+    [[ -n "$udid" ]] || { echo "Couldn't find or make the simulator $name" >&2; return 1; }
     echo "$udid"
 }
-read -r -a sims <<< "${FERRY_STORE_SIMULATORS:-$(simulator "iPhone 17 Pro Max") $(simulator "iPhone 17")}"
+sims=()
+if [[ -n "${FERRY_STORE_SIMULATORS:-}" ]]; then
+    read -r -a sims <<< "$FERRY_STORE_SIMULATORS"
+else
+    for model in "iPhone 17 Pro Max" "iPhone 17"; do
+        udid=$(simulator "$model")
+        sims+=("$udid")
+    done
+fi
+(( ${#sims[@]} > 0 )) || { echo "No simulators to run on" >&2; exit 1; }
 
 echo "Building the ferry CLI…"
 cargo build --quiet -p ferry-cli
@@ -109,17 +120,17 @@ for sim in "${sims[@]}"; do
     rm -rf "$shots"
     mkdir -p "$shots"
     log="$work/test-$sim.log"
-    (
-        cd app/src-tauri/gen/apple
-        TEST_RUNNER_FERRY_STORE_LINK="$link" \
-        TEST_RUNNER_FERRY_SHOTS="$shots" \
-        TEST_RUNNER_FERRY_SEND_WAIT=10 \
-            xcodebuild test -project ferry-desktop.xcodeproj -scheme ferry-desktop_iOS \
-            -configuration debug -destination "platform=iOS Simulator,id=$sim" \
-            -only-testing:FerryUITests/FerryUITests/testStoreScreenshots \
-            FERRY_SKIP_RUST_BUILD=1 > "$log" 2>&1
-    ) &
+    # Not in a subshell: its own PID goes into pids, so an interrupted run stops xcodebuild too.
+    TEST_RUNNER_FERRY_STORE_LINK="$link" \
+    TEST_RUNNER_FERRY_SHOTS="$shots" \
+    TEST_RUNNER_FERRY_SEND_WAIT=10 \
+        xcodebuild test -project app/src-tauri/gen/apple/ferry-desktop.xcodeproj \
+        -scheme ferry-desktop_iOS -configuration debug \
+        -destination "platform=iOS Simulator,id=$sim" \
+        -only-testing:FerryUITests/FerryUITests/testStoreScreenshots \
+        FERRY_SKIP_RUST_BUILD=1 > "$log" 2>&1 &
     test_pid=$!
+    pids+=("$test_pid")
 
     # Once the test has read the phone's link (from its ticket's QR code), two people download
     # the share, a few seconds apart.
