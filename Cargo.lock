@@ -1710,7 +1710,7 @@ dependencies = [
  "blake3",
  "data-encoding",
  "futures-buffered",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "hex",
  "ipnet",
  "iroh",
