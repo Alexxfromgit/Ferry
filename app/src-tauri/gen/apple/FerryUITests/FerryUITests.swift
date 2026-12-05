@@ -31,6 +31,7 @@ final class FerryUITests: XCTestCase {
     app.launch()
     // The intro runs for about two seconds.
     XCTAssert(tab("Receive").waitForExistence(timeout: 30), "Ferry didn't start")
+    waitForTabBar()
   }
 
   /// Open a link, check the preview, download it and open the result.
@@ -517,6 +518,21 @@ final class FerryUITests: XCTestCase {
   private func allowSystemPrompt() {
     let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
     if allow.waitForExistence(timeout: 4) { allow.tap() }
+  }
+
+  /// The tab bar springs in after the intro (Chrome.swift), and its tabs exist as soon as it
+  /// starts to: a tap meanwhile lands where the moving bar isn't yet, and is lost. Wait until
+  /// it stays put, then for the rest of its spring (0.4 s).
+  private func waitForTabBar() {
+    let tab = tab("Receive")
+    var last = CGRect.null
+    let settled = settles(within: 10) {
+      let frame = tab.frame
+      defer { last = frame }
+      return tab.isHittable && frame == last
+    }
+    XCTAssert(settled, "The tab bar didn't settle")
+    usleep(500_000)
   }
 
   /// A tab, whose label may carry a count ("Send 1").
