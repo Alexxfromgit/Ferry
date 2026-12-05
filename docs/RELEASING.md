@@ -382,6 +382,11 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
 - **App privacy and review.** App Store Connect needs a privacy policy URL and the app privacy
   answers. Reviewers can only try receiving with a sender online: keep a share running during
   review and put its link in the review notes.
+- **Privacy manifests.** The app and both extensions carry a `PrivacyInfo.xcprivacy` (in their
+  folders under `gen/apple`). They give Apple's reasons for the file-date and free-space APIs
+  Ferry uses, and the app's lists the data short links send (Device ID and Other Data, for App
+  Functionality, linked, no tracking). Keep it in step with the App Privacy answers, and add a
+  reason when Ferry starts using another API from Apple's required-reason list.
 
 ## Microsoft Store (Windows)
 
