@@ -171,8 +171,8 @@ final class FerryUITests: XCTestCase {
     let about = app.staticTexts["Ferry by Oleksandr Rubtsov"]
     for _ in 0..<6 where !about.isHittable { app.webViews.firstMatch.swipeUp() }
     XCTAssert(settles { about.isHittable && !top.isHittable }, "Settings didn't scroll")
-    // The bar shrinks with a spring; give it time to settle.
-    let shrank = settles { item.frame.height < expanded }
+    // The bar shrinks with a spring; let it finish before tapping it.
+    let shrank = settles { item.frame.height < expanded } && waitUntilStill(item)
     capture("tab-bar-scrolled")
     XCTAssert(shrank, "The tab bar didn't shrink on the way down (\(item.frame.height) of \(expanded))")
 
@@ -521,18 +521,26 @@ final class FerryUITests: XCTestCase {
   }
 
   /// The tab bar springs in after the intro (Chrome.swift), and its tabs exist as soon as it
-  /// starts to: a tap meanwhile lands where the moving bar isn't yet, and is lost. Wait until
-  /// it stays put, then for the rest of its spring (0.4 s).
+  /// starts to. A tap in the first half second is aimed at where the bar was a moment ago and
+  /// never reaches it: the tab isn't selected and its page doesn't open. The frames XCUITest
+  /// reports follow the spring (28 pt up over about 0.65 s), so wait until they stop changing.
   private func waitForTabBar() {
-    let tab = tab("Receive")
+    XCTAssert(waitUntilStill(tab("Receive"), within: 10), "The tab bar didn't settle")
+  }
+
+  /// Wait until an element is hittable and its frame is the same in two looks 0.2 s apart,
+  /// then a little longer as a margin. False if it's gone or still moving at the deadline.
+  private func waitUntilStill(_ element: XCUIElement, within timeout: TimeInterval = 5) -> Bool {
     var last = CGRect.null
-    let settled = settles(within: 10) {
-      let frame = tab.frame
+    let still = settles(within: timeout) {
+      // Its frame fails the test outright if it has gone (a dialog hides the tab bar).
+      guard element.exists else { return false }
+      let frame = element.frame
       defer { last = frame }
-      return tab.isHittable && frame == last
+      return element.isHittable && frame == last
     }
-    XCTAssert(settled, "The tab bar didn't settle")
-    usleep(500_000)
+    if still { usleep(300_000) }
+    return still
   }
 
   /// A tab, whose label may carry a count ("Send 1").
