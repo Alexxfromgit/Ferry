@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.6.0](https://github.com/Alexxfromgit/Ferry/compare/v0.5.0...v0.6.0) (2026-12-05)
+
+
+### Features
+
+* **ios:** add privacy manifests to the app and its extensions ([#72](https://github.com/Alexxfromgit/Ferry/issues/72)) ([58cd83f](https://github.com/Alexxfromgit/Ferry/commit/58cd83f99310faed604a797c380cec52381a3f55))
+* **ios:** open share links in Ferry as universal links ([#71](https://github.com/Alexxfromgit/Ferry/issues/71)) ([4bba379](https://github.com/Alexxfromgit/Ferry/commit/4bba37937e7b44b31112d8c0cc637148ee67a9f0))
+
+
+### Bug Fixes
+
+* receive a share again after its saved files are deleted ([#73](https://github.com/Alexxfromgit/Ferry/issues/73)) ([0583f31](https://github.com/Alexxfromgit/Ferry/commit/0583f31ed0d504ad13600e4f1b6751ce1f5f0cc8))
+
 ## [0.5.0](https://github.com/Alexxfromgit/Ferry/compare/v0.4.0...v0.5.0) (2026-12-04)
 
 
