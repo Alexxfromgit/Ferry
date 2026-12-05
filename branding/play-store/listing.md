@@ -40,3 +40,10 @@ GOOD TO KNOW
 • Treat a link like a key: anyone who has it can download while the share is active, unless the share has a password.
 
 Ferry is free and open source under the GPL-3.0 license, made by Oleksandr Rubtsov.
+
+## Content rating and audience
+
+- **Content rating (IARC):** 12+, with "Users Interact": people send each other files of any
+  kind. The Microsoft Store can reuse the same certificate (see its listing).
+- **Target audience:** not children. Ferry isn't made for kids (as in the foreground service
+  declaration).

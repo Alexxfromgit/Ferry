@@ -87,7 +87,14 @@ policies. The privacy policy describes all of this, and how long each item is ke
 
 ## Age rating
 
-4+. The questionnaire's answers (check them against its current wording):
+**16+.** Ferry isn't made for children. People can receive files of any kind from whoever
+sends them a link, and Ferry doesn't filter them. Google Play (IARC) rates it 12+ and the
+Microsoft Store 12+ to 14+ by region; 16+ is Apple's nearest tier above those. The
+questionnaire alone gives a lower rating, so after answering it, choose the higher age rating
+(16+) in App Information → Age Rating. The store then shows 16+, and the content descriptions
+still follow the answers.
+
+The questionnaire's answers (check them against its current wording):
 
 - Every content description (violence, mature themes, medical, alcohol and drugs, gambling and
   so on): None. Ferry has no content of its own.
