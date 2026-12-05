@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright © 2026 Oleksandr Rubtsov. Additional terms under GPL-3.0 section 7 apply; see NOTICE.md.
+import CoreImage
 import XCTest
 
 /// End-to-end flows on a simulator or device, driven through Ferry's UI (a web view, which
@@ -510,7 +511,191 @@ final class FerryUITests: XCTestCase {
     capture("background-return")
   }
 
+  /// App Store screenshots: the screens of the listing, with real transfers, as `store-*.png`
+  /// in `FERRY_SHOTS`. Only run by scripts/ios-store-screenshots.sh, which sets
+  /// `FERRY_STORE_LINK` (a share to receive) and starts two downloads of the phone's share once
+  /// its link is in `FERRY_SHOTS/phone-link.txt`; `FERRY_SEND_WAIT` is how long to give them
+  /// before the screenshots (seconds).
+  func testStoreScreenshots() throws {
+    guard let link = env("FERRY_STORE_LINK"), let shots = env("FERRY_SHOTS") else {
+      throw XCTSkip("Only for scripts/ios-store-screenshots.sh (TEST_RUNNER_FERRY_STORE_LINK)")
+    }
+    let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+
+    // Send: share two items, and hand their link to the script. Copied links don't reach
+    // `simctl pbpaste`, so it comes from the ticket's QR code.
+    // Just after launch, a tap on the native tab bar can come before the page listens for it.
+    let choose = app.buttons["Choose files"]
+    for _ in 0..<6 where !choose.exists {
+      tab("Send").tap()
+      _ = choose.waitForExistence(timeout: 5)
+    }
+    XCTAssert(choose.exists, "No Send page")
+    sleep(1)
+    try shareAPhoto()
+    allowSystemPrompt()
+    let qr = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Enlarge QR code'")).firstMatch
+    XCTAssert(qr.waitForExistence(timeout: 300), "The share wasn't made")
+    sleep(2)
+    scrollClear(qr)
+    qr.tap()
+    sleep(2)
+    storeCapture("send-qr")
+    let phoneLink = try XCTUnwrap(qrMessage(in: XCUIScreen.main.screenshot()), "No QR code to read")
+    try phoneLink.write(to: URL(filePath: shots).appending(path: "phone-link.txt"), atomically: true, encoding: .utf8)
+    app.buttons["Close"].tap()
+    sleep(1)
+
+    // The ticket, with the script's two receivers downloading.
+    sleep(UInt32(Int(env("FERRY_SEND_WAIT") ?? "") ?? 10))
+    // The heading carries the count of shares ("Shared now 1").
+    let sharedNow = app.webViews.firstMatch.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH 'Shared now'")).firstMatch
+    XCTAssert(sharedNow.waitForExistence(timeout: 10), "No list of shares")
+    scrollUntil(sharedNow, isAbove: 150)
+    for letter in ["a", "b", "c", "d"] {
+      storeCapture("send-ticket-\(letter)")
+      sleep(2)
+    }
+
+    // The Live Activity, expanded in the Dynamic Island, over the first home screen.
+    XCUIDevice.shared.press(.home)
+    sleep(2)
+    XCUIDevice.shared.press(.home)
+    sleep(4)  // the home screen's widgets load
+    let island = springboard.otherElements.matching(
+      NSPredicate(format: "identifier CONTAINS 'jindo-container-view' AND identifier CONTAINS 'ferry'")
+    ).firstMatch
+    let stop = springboard.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == 'Stop sharing'")).firstMatch
+    for _ in 0..<3 where !stop.exists {
+      if island.waitForExistence(timeout: 3) {
+        island.press(forDuration: 1.2)
+      } else {
+        springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.025)).press(forDuration: 1.2)
+      }
+      _ = stop.waitForExistence(timeout: 3)
+    }
+    sleep(1)
+    storeCapture("live-activity")
+    app.activate()
+    sleep(2)
+
+    // Settings, at Connections: the privacy settings.
+    tab("Settings").tap()
+    let connections = app.staticTexts["Connections"].firstMatch
+    XCTAssert(connections.waitForExistence(timeout: 10))
+    scrollUntil(connections, isAbove: 260)
+    sleep(1)
+    storeCapture("settings-privacy")
+
+    // Receive: the preview of a share, then its download, paused afterwards so that its
+    // "complete" banner can't cover the screenshots after it.
+    tab("Receive").tap()
+    let field = app.textFields["Paste a Ferry link"]
+    XCTAssert(field.waitForExistence(timeout: 10))
+    field.tap()
+    field.typeText(link)
+    app.buttons["Check link"].tap()
+    let download = app.buttons["Download"]
+    XCTAssert(download.waitForExistence(timeout: 60), "No preview for the link")
+    dismissKeyboard()
+    sleep(1)
+    storeCapture("receive-preview")
+    download.tap()
+    allowSystemPrompt()
+    let pause = app.buttons["Pause"]
+    XCTAssert(pause.waitForExistence(timeout: 60), "The download didn't start")
+    for letter in ["a", "b", "c"] {
+      sleep(3)
+      storeCapture("receive-downloads-\(letter)")
+    }
+    if pause.exists { pause.tap() }
+    sleep(1)
+
+    // Photos → Share → Ferry.
+    XCUIDevice.shared.press(.home)
+    let photos = XCUIApplication(bundleIdentifier: "com.apple.mobileslideshow")
+    photos.launch()
+    let welcome = photos.buttons["Continue"]
+    if welcome.waitForExistence(timeout: 3) { welcome.tap() }
+    XCTAssert(photos.images.firstMatch.waitForExistence(timeout: 20), "Photos shows no photo")
+    // The newest photo, the script's picture, is the last one. Photos may still be settling
+    // (or greeting) on its first start, so the tap is tried again.
+    let share = photos.buttons["Share"]
+    for _ in 0..<4 where !share.exists {
+      for name in ["Continue", "Not Now", "OK"] where photos.buttons[name].exists {
+        photos.buttons[name].tap()
+      }
+      sleep(2)
+      let grid = photos.scrollViews.images.count > 0 ? photos.scrollViews.images : photos.images
+      grid.element(boundBy: grid.count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+      _ = share.waitForExistence(timeout: 5)
+    }
+    if !share.exists { storeCapture("debug-photos") }
+    XCTAssert(share.exists, "No Share button in Photos")
+    share.tap()
+    sleep(2)
+    let ferry = photos.cells.matching(NSPredicate(format: "label == 'Ferry'")).firstMatch
+    XCTAssert(ferry.waitForExistence(timeout: 5), "Ferry isn't in the first apps of the share sheet")
+    storeCapture("share-sheet-apps")
+    ferry.tap()
+    let ready = photos.staticTexts.matching(
+      NSPredicate(format: "label CONTAINS 'ready in Ferry' OR label == 'Ready in Ferry'")
+    ).firstMatch
+    XCTAssert(ready.waitForExistence(timeout: 30), "The extension didn't finish")
+    sleep(7)  // Ferry's "Ready to share" banner goes away
+    storeCapture("share-sheet-ready")
+    photos.buttons["Done"].tap()
+  }
+
   // ------------------------------------------------------------------- helpers
+
+  /// The text of the QR code in a screenshot.
+  private func qrMessage(in screenshot: XCUIScreenshot) -> String? {
+    guard let image = CIImage(image: screenshot.image),
+      let detector = CIDetector(ofType: CIDetectorTypeQRCode, context: nil, options: nil)
+    else { return nil }
+    return detector.features(in: image).compactMap { ($0 as? CIQRCodeFeature)?.messageString }.first
+  }
+
+  /// Scroll the page with held drags until `element`'s top is at most `y` points down.
+  private func scrollUntil(_ element: XCUIElement, isAbove y: CGFloat) {
+    let from = app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+    for _ in 0..<12 {
+      let top = element.frame.minY
+      if top <= y, top >= 60 { return }
+      let up = top > y
+      let step = min(200, max(40, abs(top - y)))
+      from.press(
+        forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: up ? -step : step)),
+        withVelocity: .slow, thenHoldForDuration: 0.4)
+    }
+  }
+
+  /// Hide the keyboard by tapping the page well above it, clear of anything to press.
+  private func dismissKeyboard() {
+    guard app.keyboards.firstMatch.exists else { return }
+    let toolbarDone = app.buttons["Done"]
+    if toolbarDone.exists, toolbarDone.isHittable {
+      toolbarDone.tap()
+    } else {
+      app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
+    }
+    _ = settles { !app.keyboards.firstMatch.exists }
+  }
+
+  /// A screenshot for the App Store, `store-<name>.png` in `FERRY_SHOTS`.
+  private func storeCapture(_ name: String) {
+    let screenshot = XCUIScreen.main.screenshot()
+    let attachment = XCTAttachment(screenshot: screenshot)
+    attachment.name = "store-\(name)"
+    attachment.lifetime = .keepAlways
+    add(attachment)
+    if let dir = env("FERRY_SHOTS") {
+      try? screenshot.pngRepresentation.write(to: URL(filePath: dir).appending(path: "store-\(name).png"))
+    }
+  }
 
   /// Answer the system's question about notifications, which Ferry asks once something
   /// transfers, so it doesn't cover the app.
