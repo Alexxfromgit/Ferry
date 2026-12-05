@@ -69,8 +69,21 @@ Primary: Utilities. Secondary: Productivity.
 
 ## App Privacy
 
-Data Not Collected. Ferry has no account, ads or analytics, and files go device to device,
-end-to-end encrypted.
+Answers for App Store Connect → App Privacy. Files never reach a server (they go device to
+device, end-to-end encrypted), and Ferry has no account, ads or analytics. What is collected
+comes from short links, which are on by default (Settings → Connections), and from discovery:
+
+- **Identifiers → Device ID**: Ferry's device ID, a public key made when Ferry first starts. Our
+  short-link service stores it with each short link, and n0's discovery service publishes it
+  with the home relay.
+- **Other Data**: with each short link, the share's token, the home relay's address, the link's
+  expiry and the device's signature over them.
+
+For both: used for **App Functionality** only, **linked to the user** (Apple counts data tied
+to a device as linked), and **not used for tracking**. We don't collect IP addresses: the
+short-link service's rate limits and Cloudflare see them only to answer the request, and
+request logs are off. n0's relays see them to pass the encrypted data along, under n0's own
+policies. The privacy policy describes all of this, and how long each item is kept.
 
 ## Age rating
 
