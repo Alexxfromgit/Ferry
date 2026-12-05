@@ -1,0 +1,22 @@
+Ferry: Private File Transfer
+
+Upload the five PNGs under desktop-screenshots in this order. The caption below each file can be pasted into its Partner Center caption field.
+
+01-send-files.png
+Send files and folders directly from your Windows PC. Choose what to share or drop it into Ferry to create a ticket.
+
+02-share-a-ticket.png
+Send a link, save a .ferry ticket, or let someone scan the QR code. Pause sharing or require a password from the same ticket.
+
+03-preview-and-download.png
+Open a link or ticket to see file names and sizes before downloading. Track active, paused, and completed transfers in Downloads.
+
+04-windows-tray.png
+Open Ferry from the Windows notification area to send and receive files in a compact panel.
+
+05-connection-settings.png
+Choose how Ferry connects. Use public encrypted relays, configure your own relay, or allow direct connections only.
+
+Use super-hero-1920x1080.png for the 16:9 Super hero art slot, and app-tile-300x300.png for the app tile icon. Box and poster variants are included for listing surfaces that accept them.
+
+The gallery uses the Ferry interface with sample transfers. The illustrated ticket and demo QR are display props, and the Store captions describe the corresponding app features.

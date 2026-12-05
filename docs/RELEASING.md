@@ -380,6 +380,12 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   so install the build after the website is live. Links typed in Safari's address bar, or tapped
   on the website itself, stay in Safari, as do links after "Open in Safari" (long press → "Open
   in Ferry" turns them back on). Without Ferry, links open the web page, which offers the app.
+- **Listing artwork.** [The App Store listing](../branding/app-store/listing.md) gives the upload
+  order for the finished 1206×2622 and 1320×2868 iPhone galleries, product page header, and
+  search artwork. Run `scripts/ios-store-screenshots.sh` (needs ffmpeg and jq) to recapture the source frames on
+  iPhone 17 and iPhone 17 Pro Max simulators with real sample transfers and a 9:41 status bar.
+  Use the script’s output as input for the artwork and export the finished galleries as opaque
+  JPEGs at the original dimensions.
 - **Export compliance.** Ferry brings its own standard encryption (TLS over QUIC through
   rustls), and isn't offered on the App Store in France, which would need an ANSSI declaration.
   So no documentation is required, and `ITSAppUsesNonExemptEncryption` is `NO` in
@@ -387,7 +393,7 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   Availability**, leave France out. Adding France later means uploading that declaration,
   then setting the key to `YES` with the `ITSEncryptionExportComplianceCode` Apple gives back.
 - **App privacy and review.** App Store Connect needs a privacy policy URL and the app privacy
-  answers. Reviewers can only try receiving with a sender online: keep a share running during
+  answers, both in [the listing](../branding/app-store/listing.md#app-privacy). Reviewers can only try receiving with a sender online: keep a share running during
   review and put its link in the review notes.
 - **Privacy manifests.** The app and both extensions carry a `PrivacyInfo.xcprivacy` (in their
   folders under `gen/apple`). They give Apple's reasons for the file-date and free-space APIs

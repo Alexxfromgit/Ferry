@@ -164,8 +164,11 @@ Things to know:
   Ferry** on iPhone (an APFS clone, so it takes no extra room). To send, Ferry first
   copies the picked files (or files shared to it from another app's share sheet) into its own
   storage, because the phone only lends them to the app for a while. On Android the copy is
-  deleted when the share is removed; on iPhone Ferry's store keeps it, because iOS may move an
-  app's files when it is updated. Sharing from a phone needs that much free space.
+  deleted when the share is removed. On iPhone the copy moves into Ferry's blob store once the
+  share is made (`Config::keep_shared_data`), because iOS may move an app's files when it is
+  updated. After the share is removed, the store's garbage collection deletes it at its next
+  run; it runs every ten minutes while Ferry does. Sharing from a phone needs that much free
+  space.
 - **Android phones stay reachable through a notification.** While a transfer runs or a share is
   on, a notification keeps Ferry connected with the screen off; its **Stop sharing** button
   turns all shares off. Android 15 allows this for about six hours a day. When the time is up,
