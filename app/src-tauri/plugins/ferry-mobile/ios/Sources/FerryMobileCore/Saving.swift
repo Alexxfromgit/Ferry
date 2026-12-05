@@ -15,7 +15,8 @@ public struct SavedFile: Codable, Equatable, Sendable {
 public enum Saving {
   /// Copy `file` into `relativeDir` (such as `Ferry/Trip/Day 1/`, see `phone::DOWNLOADS_DIR`)
   /// of `documents`. Received files are on the same volume, so the copy is an APFS clone: it is
-  /// instant and takes no extra space. Ferry deletes its own copy once the save is on record.
+  /// instant and takes no extra space. Ferry deletes its own copy once the save is on record
+  /// (the blob store's clone goes at its next garbage collection).
   public static func save(
     file: URL, relativeDir: String, documents: URL, fileManager: FileManager = .default
   ) throws -> SavedFile {

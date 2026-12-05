@@ -18,6 +18,7 @@ pub mod protocol;
 mod provider;
 mod registry;
 mod speed;
+mod staging;
 mod ticket_file;
 mod util;
 
