@@ -373,6 +373,13 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   `application/json`, without redirects), and the app's entitlements need
   `applinks:ferry.xenvaultinteractive.com`. Until then share links open the web page, which
   hands over to `ferry://`.
+- **Listing and screenshots.** The texts are in `branding/app-store/listing.md`, the
+  screenshots in `branding/app-store/screenshots/`: 1320×2868 (iPhone 17 Pro Max) and
+  1206×2622 (iPhone 17), the two sizes App Store Connect needs for an iPhone-only app.
+  `scripts/ios-store-screenshots.sh` retakes them on those simulators with real transfers
+  (the `ferry` CLI sends and receives) and a 9:41 status bar. Pick the best frames from its
+  output folder; they have no alpha channel, which Apple rejects
+  (`sips -g hasAlpha <file>` says `no`).
 - **Export compliance.** Ferry brings its own standard encryption (TLS over QUIC through
   rustls), and isn't offered on the App Store in France, which would need an ANSSI declaration.
   So no documentation is required, and `ITSAppUsesNonExemptEncryption` is `NO` in

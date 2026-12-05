@@ -1,0 +1,83 @@
+# App Store listing (iPhone)
+
+Apple's limits are in brackets. Don't mention other mobile platforms (App Review guideline
+2.3.10); the desktop apps are fine.
+
+## Name (max 30)
+
+Ferry: Private File Transfer
+
+## Subtitle (max 30)
+
+Encrypted, no account or cloud
+
+## Promotional text (max 170, can change without a new version)
+
+Send photos, videos and whole folders straight from your iPhone to any device running Ferry. End-to-end encrypted, with no account and no cloud upload.
+
+## Description (max 4000)
+
+Ferry sends files and folders straight from one device to another, even across the internet. No account and no cloud upload.
+
+HOW IT WORKS
+• Choose photos, videos or files, or share them to Ferry from any app with the Share button.
+• Ferry makes a ticket: a link and a QR code.
+• Send the link however you like, or let someone scan the code. The recipient opens it in Ferry, previews what's inside, and downloads directly from your iPhone.
+• Watch each person's progress on the ticket, and in the Dynamic Island and on the Lock Screen.
+• Turn sharing off whenever you want to stop access.
+
+RECEIVING
+• Scan the QR code on the sender's screen, paste a link, or open a .ferry ticket file.
+• See the file names and sizes before you download.
+• Received files are saved in the Files app, under On My iPhone › Ferry.
+• Downloads carry on in the background, and interrupted ones resume where they stopped.
+
+PRIVATE BY DESIGN
+• Transfers are end-to-end encrypted between the two devices.
+• Every byte is checked against a BLAKE3 hash, so what arrives is exactly what was sent.
+• Ferry connects directly when it can. When a network blocks that, an encrypted relay passes the data along, and the relay can't read your files.
+• Lock a share with a password. Your iPhone checks it before anyone can download.
+• Links name your device and the share, not your IP address (unless relays are turned off). Turn on Hide my IP address, and devices on other networks reach you only through the relay.
+• No account, no sign-up, no ads, no analytics.
+
+WORKS WITH YOUR COMPUTER
+Ferry is also available for Windows, macOS and Linux. Send from your iPhone to your laptop, from your PC to a friend's iPhone, or between any two devices running Ferry.
+
+GOOD TO KNOW
+• iOS pauses apps soon after they leave the screen, so keep Ferry open while someone downloads from your iPhone. The Live Activity shows how long it can keep sharing in the background, and shares come back on as soon as you open Ferry again.
+• Treat a link like a key: anyone who has it can download while the share is active, unless the share has a password.
+
+Ferry is free and open source under the GPL-3.0 license, made by Oleksandr Rubtsov.
+
+## Keywords (max 100, comma-separated, no spaces; words in the name count already)
+
+send,share,encrypted,secure,large,video,photos,folder,qr,link,p2p,wifi,relay,desktop,pc
+
+## What's New (first release)
+
+The first version of Ferry for iPhone.
+
+## Category
+
+Primary: Utilities. Secondary: Productivity.
+
+## URLs
+
+- Support URL: https://github.com/Alexxfromgit/Ferry/issues
+- Marketing URL: https://ferry.xenvaultinteractive.com
+- Privacy policy URL: TODO (required; see docs/RELEASING.md, "App privacy and review")
+
+## App Privacy
+
+Data Not Collected. Ferry has no account, ads or analytics, and files go device to device,
+end-to-end encrypted.
+
+## Age rating
+
+4+ (no objectionable content; Ferry has no browser or content of its own).
+
+## Screenshots
+
+`screenshots/1320x2868` (iPhone 17 Pro Max, the large Dynamic Island size) and
+`screenshots/1206x2622` (iPhone 17, the medium size, which App Store Connect requires). Made
+with `scripts/ios-store-screenshots.sh`; see docs/RELEASING.md.
