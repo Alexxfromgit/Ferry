@@ -65,7 +65,7 @@ Primary: Utilities. Secondary: Productivity.
 
 - Support URL: https://github.com/Alexxfromgit/Ferry/issues
 - Marketing URL: https://ferry.xenvaultinteractive.com
-- Privacy policy URL: TODO (required; see docs/RELEASING.md, "App privacy and review")
+- Privacy policy URL: https://ferry.xenvaultinteractive.com/privacy
 
 ## App Privacy
 
