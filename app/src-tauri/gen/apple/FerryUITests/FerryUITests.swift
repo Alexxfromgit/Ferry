@@ -511,6 +511,112 @@ final class FerryUITests: XCTestCase {
     capture("background-return")
   }
 
+  /// A walkthrough for App Review, paced for watching while the Mac records the phone's screen:
+  /// receive a share, see it in Files, then share a folder from the phone. Only runs with
+  /// `FERRY_DEMO_LINK` (the share to receive) and `FERRY_DEMO_FOLDER` (the name of the folder
+  /// that share saves, which is then shared back).
+  func testReviewDemo() throws {
+    guard let link = env("FERRY_DEMO_LINK"), let folder = env("FERRY_DEMO_FOLDER") else {
+      throw XCTSkip("Only for recording the App Review demo (TEST_RUNNER_FERRY_DEMO_LINK and _FOLDER)")
+    }
+    // After a fresh install, iOS asks about the local network first.
+    allowSystemPrompt()
+    // Receive: paste the link, look at the preview, download.
+    let field = app.textFields["Paste a Ferry link"]
+    for _ in 0..<6 where !field.exists {
+      tab("Receive").tap()
+      _ = field.waitForExistence(timeout: 5)
+    }
+    XCTAssert(field.exists, "No Receive page")
+    sleep(3)
+    field.tap()
+    sleep(1)
+    field.typeText(link)
+    sleep(1)
+    app.buttons["Check link"].tap()
+    let download = app.buttons["Download"]
+    XCTAssert(download.waitForExistence(timeout: 90), "No preview for the link")
+    // Hide the keyboard so the whole preview shows: its Done button, or a tap on the page well
+    // above it, clear of anything to press.
+    if app.keyboards.firstMatch.exists {
+      let done = app.buttons["Done"]
+      if done.exists, done.isHittable {
+        done.tap()
+      } else {
+        app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.12)).tap()
+      }
+      _ = settles { !app.keyboards.firstMatch.exists }
+    }
+    sleep(5)
+    download.tap()
+    allowSystemPrompt()
+    let saved = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'On My iPhone'")).firstMatch
+    XCTAssert(saved.waitForExistence(timeout: 300), "The download wasn't saved")
+    sleep(4)
+
+    // The files in the Files app.
+    let open = app.buttons.matching(NSPredicate(format: "label IN {'Open', 'Show'}")).firstMatch
+    if open.waitForExistence(timeout: 10) {
+      open.tap()
+      sleep(6)
+      app.activate()
+      sleep(2)
+    }
+
+    // Send: share the received folder from the phone.
+    let choose = app.buttons["Choose a folder"]
+    for _ in 0..<6 where !choose.exists {
+      tab("Send").tap()
+      _ = choose.waitForExistence(timeout: 5)
+    }
+    XCTAssert(choose.exists, "No Send page")
+    sleep(2)
+    choose.tap()
+    try pickFolder(folder)
+    allowSystemPrompt()
+    let qr = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Enlarge QR code'")).firstMatch
+    XCTAssert(qr.waitForExistence(timeout: 120), "The share wasn't made")
+    sleep(4)
+    scrollClear(qr)
+    qr.tap()
+    sleep(5)
+    app.buttons["Close"].tap()
+    sleep(3)
+  }
+
+  /// In the folder picker: into Ferry's folder (On My iPhone › Ferry › Ferry), then `name`,
+  /// then Open. The picker opens wherever it was last, so it climbs back out if it has to.
+  private func pickFolder(_ name: String) throws {
+    let target = app.cells["\(name), Folder"]
+    let steps = [
+      app.cells["Ferry, Folder"], app.cells["Ferry, Container"],
+      app.cells.containing(.staticText, identifier: "On My iPhone").firstMatch,
+    ]
+    let back = app.buttons["BackButton"]
+    let browse = app.tabBars.buttons["Browse"]
+    for _ in 0..<8 {
+      sleep(1)  // the picker slides in, or into a folder
+      if target.exists { break }
+      if let step = steps.first(where: { $0.exists && $0.isHittable }) {
+        step.tap()
+      } else if browse.exists, !browse.isSelected {
+        browse.tap()
+      } else if back.exists {
+        back.tap()
+      } else {
+        print(app.debugDescription)
+        break
+      }
+    }
+    XCTAssert(target.waitForExistence(timeout: 3), "No \(name) folder in the picker")
+    sleep(2)
+    target.tap()
+    sleep(2)
+    let open = app.buttons["Open"]
+    XCTAssert(open.waitForExistence(timeout: 8), "No Open button in the picker")
+    open.tap()
+  }
+
   // ------------------------------------------------------------------- helpers
 
   /// Answer the system's question about notifications, which Ferry asks once something
