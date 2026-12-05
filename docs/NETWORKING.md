@@ -148,7 +148,10 @@ Things to know:
   the same drive, the copy is instant and takes no extra space; elsewhere (ext4, NTFS, another
   drive) it is a full copy, so the download needs room twice. Ferry's copy goes within a minute or
   two while Ferry runs, or when it next starts with nothing shared or downloading. Ferry
-  copies rather than moves so that its storage never depends on files you may delete.
+  copies rather than moves so that its storage never depends on files you may delete. While
+  it saves, the files are written into a hidden `.ferry-….part` folder in the chosen folder
+  and appear under their names only once complete; Ferry removes that folder when it is done,
+  or at its next start if it was stopped mid-save.
 - **Names that can't be saved everywhere are refused.** A share containing file names that are
   invalid on Windows (such as `NUL` or names ending in a dot) or names that differ only in case
   is rejected before anything is downloaded, so no file is silently lost or merged.

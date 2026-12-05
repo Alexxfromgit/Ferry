@@ -56,6 +56,7 @@ use crate::{
         ShareAccess, ShareInfo, SkipReason, SkippedItem,
     },
     speed::SpeedMeter,
+    staging::{self, Staging},
     ticket_file, util,
 };
 
@@ -266,6 +267,8 @@ struct Inner {
     relay: RelayChoice,
     registry: Mutex<Registry>,
     registry_path: PathBuf,
+    /// Records of the folders saves write into (see [`Staging`]).
+    staging_records: PathBuf,
     file_lists: FileLists,
     /// Serializes registry writes so the newest state always lands last.
     save_lock: Mutex<()>,
@@ -357,6 +360,10 @@ impl Node {
             .context("binding network endpoint")?;
 
         let store = open_store(&data_dir.join("store")).await?;
+        // The store is open, so no other node uses this folder and no save is running:
+        // anything still recorded was left by a save that was interrupted.
+        let staging_records = data_dir.join("saving");
+        staging::clear_leftovers(&staging_records);
 
         let registry_path = data_dir.join("registry.json");
         let (mut registry, legacy_lists) = Registry::load(&registry_path)?;
@@ -538,6 +545,7 @@ impl Node {
                 relay,
                 registry: Mutex::new(registry),
                 registry_path,
+                staging_records,
                 file_lists,
                 save_lock: Mutex::new(()),
                 share_ops: tokio::sync::Mutex::new(()),
@@ -1997,7 +2005,9 @@ impl Node {
     /// system can: APFS, Btrfs, XFS, ReFS), never moved: a moved file stays on the store's
     /// record as its data, and once the person deletes or moves it, that record makes every
     /// later download of the same content fail (iroh-blobs poisons an entry whose data it
-    /// can't open). The store's own copy stays until GC (see [`GC_INTERVAL`]).
+    /// can't open). The store's own copy stays until GC (see [`GC_INTERVAL`]). Files are
+    /// written into a folder of this save's own first and renamed into place once complete
+    /// (see [`Staging`]).
     async fn export(
         &self,
         id: &str,
@@ -2031,7 +2041,14 @@ impl Node {
                 plan
             }
         };
-        for (name, hash) in collection.iter() {
+        // Every file is saved below one of the planned names, so a staging folder that has
+        // none of them can never be, or be inside, a file's destination.
+        let planned: HashSet<String> = plan.values().map(|n| n.to_lowercase()).collect();
+        let staging = Staging::create(dest, &self.inner.staging_records, |name| {
+            planned.contains(&name.to_lowercase())
+        })
+        .with_context(|| format!("could not prepare saving into {}", dest.display()))?;
+        for (index, (name, hash)) in collection.iter().enumerate() {
             let (top, rest) = match name.split_once('/') {
                 Some((top, rest)) => (top, Some(rest)),
                 None => (name.as_str(), None),
@@ -2050,15 +2067,8 @@ impl Node {
             if let Some(parent) = target.parent() {
                 tokio::fs::create_dir_all(parent).await?;
             }
-            // Written under a hidden name and renamed once complete, so an interrupted save
-            // (on a drive that copies rather than clones) leaves no truncated file under the
-            // real name. Removing a leftover first also removes a link planted there, rather
-            // than writing through it.
-            let part = target.with_file_name(format!(".{}.ferry-part", &hash.to_hex()[..16]));
-            match tokio::fs::remove_file(&part).await {
-                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
-                _ => {}
-            }
+            // Each file has its own name in the staging folder, so none is written over.
+            let part = staging.path().join(index.to_string());
             let mut stream = self
                 .inner
                 .store
@@ -2076,12 +2086,16 @@ impl Node {
                 }
             }
             if let Some(e) = failed {
-                tokio::fs::remove_file(&part).await.ok();
+                // Dropping `staging` removes what was written.
                 anyhow::bail!("could not save {name}: {e}");
             }
             tokio::fs::rename(&part, &target)
                 .await
                 .with_context(|| format!("could not save {name}"))?;
+        }
+        // Every file is in place: the save is done even if the empty folder stays behind.
+        if let Err(e) = staging.finish() {
+            tracing::warn!("could not remove the folder used for saving: {e}");
         }
         Ok(match plan.values().collect::<Vec<_>>().as_slice() {
             [single] => dest.join(single),

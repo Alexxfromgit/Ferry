@@ -195,6 +195,16 @@ fn store_data_files(node_dir: &Path) -> usize {
         .count()
 }
 
+/// The hidden folders saves write into before moving files into place, left in `dir`.
+fn staging_leftovers(dir: &Path) -> Vec<String> {
+    walkdir::WalkDir::new(dir)
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+        .filter(|n| n.starts_with(".ferry-") && n.ends_with(".part"))
+        .collect()
+}
+
 /// Saved files belong to the person: once they delete them, receiving the same share again
 /// works, both while the store still has its own copy (before GC) and after a restart, which
 /// clears a store that nothing protects, so the share really is downloaded again.
@@ -245,15 +255,101 @@ async fn a_share_can_be_received_again_after_its_files_are_deleted() {
             std::fs::read(saved.join("hello.txt")).unwrap(),
             b"Sent with Ferry."
         );
-        let leftovers: Vec<_> = std::fs::read_dir(&saved)
-            .unwrap()
-            .filter_map(|e| e.ok()?.file_name().into_string().ok())
-            .filter(|n| n.ends_with(".ferry-part"))
-            .collect();
-        assert!(leftovers.is_empty(), "round {round}: {leftovers:?}");
+        assert_eq!(
+            staging_leftovers(&dest),
+            Vec::<String>::new(),
+            "round {round}"
+        );
         std::fs::remove_dir_all(&saved).unwrap();
         receiver.remove_download(&started.id).await.unwrap();
     }
+
+    sender.shutdown().await.unwrap();
+    receiver.shutdown().await.unwrap();
+}
+
+/// A save writes its files somewhere no name of the share, nothing already in the folder and
+/// no other save can be: here the share has a file named like the place an earlier version
+/// wrote the next file to first, and so has the folder.
+#[tokio::test(flavor = "multi_thread")]
+async fn saving_never_touches_a_name_it_is_not_saving_to() {
+    init_tracing();
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("src");
+    std::fs::create_dir_all(src.join("Sample")).unwrap();
+    let z = b"the file saved second".to_vec();
+    let lookalike = format!(".{}.ferry-part", &Hash::new(&z).to_hex()[..16]);
+    std::fs::write(src.join("Sample").join(&lookalike), b"a file of the share").unwrap();
+    std::fs::write(src.join("Sample/z.txt"), &z).unwrap();
+    std::fs::write(src.join("z.txt"), &z).unwrap();
+    let dest = tmp.path().join("downloads");
+    std::fs::create_dir_all(&dest).unwrap();
+    std::fs::write(dest.join(&lookalike), b"the person's own file").unwrap();
+
+    let sender = node(&tmp.path().join("sender")).await;
+    let receiver = node(&tmp.path().join("receiver")).await;
+    let share = sender
+        .create_share(vec![src.join("Sample"), src.join("z.txt")])
+        .await
+        .unwrap();
+    let link = ShareLink::parse(&share.link).unwrap();
+    let started = receiver
+        .start_download(&link, None, dest.clone())
+        .await
+        .unwrap();
+    let done = wait_for_end(&receiver, &started.id).await;
+    assert_eq!(done.status, DownloadStatus::Completed, "{:?}", done.error);
+
+    let read = |p: &str| std::fs::read(dest.join(p)).unwrap();
+    assert_eq!(read(&format!("Sample/{lookalike}")), b"a file of the share");
+    assert_eq!(read("Sample/z.txt"), z);
+    assert_eq!(read("z.txt"), z);
+    assert_eq!(read(&lookalike), b"the person's own file");
+    let mut names: Vec<_> = std::fs::read_dir(&dest)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    assert_eq!(names, [lookalike.as_str(), "Sample", "z.txt"]);
+
+    sender.shutdown().await.unwrap();
+    receiver.shutdown().await.unwrap();
+}
+
+/// Two saves of the same content into one folder at once don't get in each other's way.
+#[tokio::test(flavor = "multi_thread")]
+async fn saves_of_the_same_content_at_once_both_complete() {
+    init_tracing();
+    let tmp = tempfile::tempdir().unwrap();
+    // Larger than the store keeps inline, so saving takes a moment where it can't clone.
+    let data = content(3 * 1024 * 1024 + 1, 9);
+    let mut paths = Vec::new();
+    for name in ["one/first.bin", "two/second.bin"] {
+        let path = tmp.path().join("src").join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, &data).unwrap();
+        paths.push(path);
+    }
+    let sender = node(&tmp.path().join("sender")).await;
+    let receiver = node(&tmp.path().join("receiver")).await;
+    let dest = tmp.path().join("downloads");
+    let mut ids = Vec::new();
+    for path in paths {
+        let share = sender.create_share(vec![path]).await.unwrap();
+        let link = ShareLink::parse(&share.link).unwrap();
+        let started = receiver
+            .start_download(&link, None, dest.clone())
+            .await
+            .unwrap();
+        ids.push(started.id);
+    }
+    for id in &ids {
+        let done = wait_for_end(&receiver, id).await;
+        assert_eq!(done.status, DownloadStatus::Completed, "{:?}", done.error);
+    }
+    assert_eq!(std::fs::read(dest.join("first.bin")).unwrap(), data);
+    assert_eq!(std::fs::read(dest.join("second.bin")).unwrap(), data);
+    assert_eq!(staging_leftovers(&dest), Vec::<String>::new());
 
     sender.shutdown().await.unwrap();
     receiver.shutdown().await.unwrap();
