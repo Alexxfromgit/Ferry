@@ -170,6 +170,13 @@ jobs:
               else:
                   print(f"::error::Bundle ID {identifier} doesn't have App Groups turned on.")
                   ok = False
+              # The app opens share links as universal links (applinks: in its entitlements).
+              if identifier == bundle:
+                  if "ASSOCIATED_DOMAINS" in capabilities:
+                      print(f"Bundle ID {identifier}: Associated Domains on")
+                  else:
+                      print(f"::error::Bundle ID {identifier} doesn't have Associated Domains turned on.")
+                      ok = False
           sys.exit(0 if ok else 1)
           EOF
 

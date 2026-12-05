@@ -376,8 +376,10 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
   Domains (step 1 above). Once the website is deployed, Apple's CDN serves the file at
   `https://app-site-association.cdn-apple.com/a/v1/ferry.xenvaultinteractive.com` (it can take
   a day to refresh). Check on an iPhone with a TestFlight build: a share link tapped in Notes or
-  Messages opens Ferry at its preview. Without Ferry, links open the web page, which offers the
-  app.
+  Messages opens Ferry at its preview. iOS fetches the file when Ferry is installed or updated,
+  so install the build after the website is live. Links typed in Safari's address bar, or tapped
+  on the website itself, stay in Safari, as do links after "Open in Safari" (long press → "Open
+  in Ferry" turns them back on). Without Ferry, links open the web page, which offers the app.
 - **Export compliance.** Ferry brings its own standard encryption (TLS over QUIC through
   rustls), and isn't offered on the App Store in France, which would need an ANSSI declaration.
   So no documentation is required, and `ITSAppUsesNonExemptEncryption` is `NO` in
