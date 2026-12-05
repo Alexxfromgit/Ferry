@@ -1970,8 +1970,11 @@ impl Node {
 
     /// Save a downloaded collection into `dest`. Existing files are never overwritten: a
     /// clashing top-level file or folder gets a ` (n)` suffix. The chosen names are stored, so
-    /// a retried save writes to the same place. Data is moved out of the store when possible
-    /// (same drive), otherwise copied.
+    /// a retried save writes to the same place. The data is copied (cloned, without using
+    /// more space, where the file system can: APFS, Btrfs, XFS, ReFS), never moved: a moved
+    /// file stays on the store's record as its data, and once the person deletes or moves it,
+    /// that record makes every later download of the same content fail (iroh-blobs poisons an
+    /// entry whose data it can't open). GC reclaims the store's own copy.
     async fn export(
         &self,
         id: &str,
@@ -2030,7 +2033,7 @@ impl Node {
                 .export_with_opts(ExportOptions {
                     hash: *hash,
                     target,
-                    mode: ExportMode::TryReference,
+                    mode: ExportMode::Copy,
                 })
                 .stream()
                 .await;

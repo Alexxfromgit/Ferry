@@ -186,6 +186,53 @@ async fn share_folder_preview_and_download() {
     receiver.shutdown().await.unwrap();
 }
 
+/// Saved files belong to the person: deleting them, then receiving the same share again (as
+/// before GC has run, and after a restart), downloads it afresh instead of failing on the
+/// store's memory of the deleted files.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_share_can_be_received_again_after_its_files_are_deleted() {
+    init_tracing();
+    let tmp = tempfile::tempdir().unwrap();
+    let src = tmp.path().join("src/Sample");
+    std::fs::create_dir_all(&src).unwrap();
+    // Larger than the store keeps inline, so the store has a data file of its own.
+    let picture = content(2 * 1024 * 1024 + 5, 4);
+    std::fs::write(src.join("picture.png"), &picture).unwrap();
+    std::fs::write(src.join("hello.txt"), b"Sent with Ferry.").unwrap();
+    let sender = node(&tmp.path().join("sender")).await;
+    let receiver_dir = tmp.path().join("receiver");
+    let mut receiver = node(&receiver_dir).await;
+    let share = sender.create_share(vec![src]).await.unwrap();
+    let link = ShareLink::parse(&share.link).unwrap();
+    let dest = tmp.path().join("downloads");
+
+    for round in 0..3 {
+        if round == 2 {
+            receiver.shutdown().await.unwrap();
+            receiver = node(&receiver_dir).await;
+        }
+        let started = receiver
+            .start_download(&link, None, dest.clone())
+            .await
+            .unwrap();
+        let done = wait_for_end(&receiver, &started.id).await;
+        assert_eq!(
+            done.status,
+            DownloadStatus::Completed,
+            "round {round}: {:?}",
+            done.error
+        );
+        let saved = done.saved_path.unwrap();
+        assert_eq!(saved, dest.join("Sample"), "round {round}");
+        assert_eq!(std::fs::read(saved.join("picture.png")).unwrap(), picture);
+        std::fs::remove_dir_all(&saved).unwrap();
+        receiver.remove_download(&started.id).await.unwrap();
+    }
+
+    sender.shutdown().await.unwrap();
+    receiver.shutdown().await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn relative_destination_is_resolved_up_front() {
     init_tracing();
