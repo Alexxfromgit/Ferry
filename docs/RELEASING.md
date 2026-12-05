@@ -368,11 +368,18 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
 
 ### Before the first App Store release
 
-- **Universal links.** `https://ferry.xenvaultinteractive.com/.well-known/apple-app-site-association`
-  must list `<TEAM ID>.com.xenvaultinteractive.ferry.app` for `/s/*` (served as
-  `application/json`, without redirects), and the app's entitlements need
-  `applinks:ferry.xenvaultinteractive.com`. Until then share links open the web page, which
-  hands over to `ferry://`.
+- **Universal links.** The website serves
+  `https://ferry.xenvaultinteractive.com/.well-known/apple-app-site-association` for
+  `LHVCC36XR3.com.xenvaultinteractive.ferry.app`, paths `/s` and `/s/*` (as `application/json`,
+  without redirects; `lib/ferry.ts` in the website's repository), and the app's entitlements
+  (`project.yml`) declare `applinks:ferry.xenvaultinteractive.com`; the App ID needs Associated
+  Domains (step 1 above). Once the website is deployed, Apple's CDN serves the file at
+  `https://app-site-association.cdn-apple.com/a/v1/ferry.xenvaultinteractive.com` (it can take
+  a day to refresh). Check on an iPhone with a TestFlight build: a share link tapped in Notes or
+  Messages opens Ferry at its preview. iOS fetches the file when Ferry is installed or updated,
+  so install the build after the website is live. Links typed in Safari's address bar, or tapped
+  on the website itself, stay in Safari, as do links after "Open in Safari" (long press → "Open
+  in Ferry" turns them back on). Without Ferry, links open the web page, which offers the app.
 - **Listing artwork.** [The App Store listing](../branding/app-store/listing.md) gives the upload
   order for the finished 1206×2622 and 1320×2868 iPhone galleries, product page header, and
   search artwork. Run `scripts/ios-store-screenshots.sh` (needs ffmpeg and jq) to recapture the source frames on
@@ -388,6 +395,11 @@ spctl -a -vv target/release/bundle/macos/Ferry.app   # source=Notarized Develope
 - **App privacy and review.** App Store Connect needs a privacy policy URL and the app privacy
   answers, both in [the listing](../branding/app-store/listing.md#app-privacy). Reviewers can only try receiving with a sender online: keep a share running during
   review and put its link in the review notes.
+- **Privacy manifests.** The app and both extensions carry a `PrivacyInfo.xcprivacy` (in their
+  folders under `gen/apple`). They give Apple's reasons for the file-date and free-space APIs
+  Ferry uses, and the app's lists the data short links send (Device ID and Other Data, for App
+  Functionality, linked, no tracking). Keep it in step with the App Privacy answers, and add a
+  reason when Ferry starts using another API from Apple's required-reason list.
 
 ## Microsoft Store (Windows)
 

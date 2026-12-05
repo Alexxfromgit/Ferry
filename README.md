@@ -165,7 +165,7 @@ cd Ferry
 Release binaries are written to `target/release/` and installers to `target/release/bundle/`.
 The Android app builds from the same project; see [Android](CONTRIBUTING.md#android).
 [CONTRIBUTING.md](CONTRIBUTING.md) covers development commands, a macOS smoke test, and
-submitting changes.
+submitting changes. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

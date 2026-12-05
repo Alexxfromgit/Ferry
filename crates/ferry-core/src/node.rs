@@ -56,6 +56,7 @@ use crate::{
         ShareAccess, ShareInfo, SkipReason, SkippedItem,
     },
     speed::SpeedMeter,
+    staging::{self, Staging},
     ticket_file, util,
 };
 
@@ -65,9 +66,14 @@ const MAX_HASH_SEQ_SIZE: u64 = 32 * 1024 * 1024;
 const MAX_META_SIZE: u64 = 16 * 1024 * 1024;
 /// How often progress events are emitted at most.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
-/// Garbage collection reclaims data of removed shares and finished downloads.
-/// Files shared by reference are never deleted by GC, only Ferry's own copies.
-const GC_INTERVAL: Duration = Duration::from_secs(600);
+/// Garbage collection reclaims data of removed shares and finished downloads. Files shared by
+/// reference are never deleted by GC, only Ferry's own copies, and only GC can drop the
+/// store's record of a file someone has deleted (iroh-blobs has no other way to delete an
+/// entry). A record of a missing file makes downloads of that content fail, and a finished
+/// download's copy takes space until GC runs, so GC runs often: the first run waits a whole
+/// interval after every start, which a phone or the CLI rarely reached at ten minutes. A run
+/// reads the tags and lists the store's entries, which is cheap at Ferry's sizes.
+const GC_INTERVAL: Duration = Duration::from_secs(60);
 const IMPORT_PARALLELISM: usize = 4;
 /// How many file names a preview carries; the UI shows a few, the CLI up to 20.
 pub const PREVIEW_FILES: usize = 200;
@@ -77,6 +83,33 @@ const PASSWORD_CHECKS: usize = 2;
 /// bounds only the connection: asking for the share there may take longer, for a password
 /// check (which has its own time limit, see `protocol`).
 const LAN_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Open the blob store. A store that no tag protects holds only garbage (what's left of
+/// finished downloads and removed shares, and records of files deleted since), which GC would
+/// remove anyway: it is cleared now rather than a GC interval from now. That bounds the CLI's
+/// store, whose `get` rarely runs long enough for GC.
+async fn open_store(store_dir: &Path) -> anyhow::Result<FsStore> {
+    let load = || async {
+        std::fs::create_dir_all(store_dir)?;
+        let mut options = Options::new(store_dir);
+        options.gc = Some(GcConfig {
+            interval: GC_INTERVAL,
+            add_protected: None,
+        });
+        FsStore::load_with_opts(store_dir.join("blobs.db"), options)
+            .await
+            .context("opening blob store")
+    };
+    let store = load().await?;
+    let unprotected = store.tags().list().await?.next().await.is_none();
+    if !unprotected || store.blobs().list().stream().await?.next().await.is_none() {
+        return Ok(store);
+    }
+    tracing::info!("clearing the blob store: nothing in it is shared or downloading");
+    store.shutdown().await.context("closing blob store")?;
+    std::fs::remove_dir_all(store_dir).context("clearing blob store")?;
+    load().await
+}
 
 fn share_tag(hash: &Hash) -> String {
     format!("ferry/share/{}", hash.to_hex())
@@ -234,6 +267,8 @@ struct Inner {
     relay: RelayChoice,
     registry: Mutex<Registry>,
     registry_path: PathBuf,
+    /// Records of the folders saves write into (see [`Staging`]).
+    staging_records: PathBuf,
     file_lists: FileLists,
     /// Serializes registry writes so the newest state always lands last.
     save_lock: Mutex<()>,
@@ -324,16 +359,11 @@ impl Node {
             .await
             .context("binding network endpoint")?;
 
-        let store_dir = data_dir.join("store");
-        std::fs::create_dir_all(&store_dir)?;
-        let mut options = Options::new(&store_dir);
-        options.gc = Some(GcConfig {
-            interval: GC_INTERVAL,
-            add_protected: None,
-        });
-        let store = FsStore::load_with_opts(store_dir.join("blobs.db"), options)
-            .await
-            .context("opening blob store")?;
+        let store = open_store(&data_dir.join("store")).await?;
+        // The store is open, so no other node uses this folder and no save is running:
+        // anything still recorded was left by a save that was interrupted.
+        let staging_records = data_dir.join("saving");
+        staging::clear_leftovers(&staging_records);
 
         let registry_path = data_dir.join("registry.json");
         let (mut registry, legacy_lists) = Registry::load(&registry_path)?;
@@ -515,6 +545,7 @@ impl Node {
                 relay,
                 registry: Mutex::new(registry),
                 registry_path,
+                staging_records,
                 file_lists,
                 save_lock: Mutex::new(()),
                 share_ops: tokio::sync::Mutex::new(()),
@@ -1970,8 +2001,13 @@ impl Node {
 
     /// Save a downloaded collection into `dest`. Existing files are never overwritten: a
     /// clashing top-level file or folder gets a ` (n)` suffix. The chosen names are stored, so
-    /// a retried save writes to the same place. Data is moved out of the store when possible
-    /// (same drive), otherwise copied.
+    /// a retried save writes to the same place. The data is copied (cloned where the file
+    /// system can: APFS, Btrfs, XFS, ReFS), never moved: a moved file stays on the store's
+    /// record as its data, and once the person deletes or moves it, that record makes every
+    /// later download of the same content fail (iroh-blobs poisons an entry whose data it
+    /// can't open). The store's own copy stays until GC (see [`GC_INTERVAL`]). Files are
+    /// written into a folder of this save's own first and renamed into place once complete
+    /// (see [`Staging`]).
     async fn export(
         &self,
         id: &str,
@@ -2005,7 +2041,14 @@ impl Node {
                 plan
             }
         };
-        for (name, hash) in collection.iter() {
+        // Every file is saved below one of the planned names, so a staging folder that has
+        // none of them can never be, or be inside, a file's destination.
+        let planned: HashSet<String> = plan.values().map(|n| n.to_lowercase()).collect();
+        let staging = Staging::create(dest, &self.inner.staging_records, |name| {
+            planned.contains(&name.to_lowercase())
+        })
+        .with_context(|| format!("could not prepare saving into {}", dest.display()))?;
+        for (index, (name, hash)) in collection.iter().enumerate() {
             let (top, rest) = match name.split_once('/') {
                 Some((top, rest)) => (top, Some(rest)),
                 None => (name.as_str(), None),
@@ -2024,21 +2067,35 @@ impl Node {
             if let Some(parent) = target.parent() {
                 tokio::fs::create_dir_all(parent).await?;
             }
+            // Each file has its own name in the staging folder, so none is written over.
+            let part = staging.path().join(index.to_string());
             let mut stream = self
                 .inner
                 .store
                 .export_with_opts(ExportOptions {
                     hash: *hash,
-                    target,
-                    mode: ExportMode::TryReference,
+                    target: part.clone(),
+                    mode: ExportMode::Copy,
                 })
                 .stream()
                 .await;
+            let mut failed = None;
             while let Some(item) = stream.next().await {
                 if let ExportProgressItem::Error(e) = item {
-                    anyhow::bail!("could not save {name}: {e}");
+                    failed = Some(e);
                 }
             }
+            if let Some(e) = failed {
+                // Dropping `staging` removes what was written.
+                anyhow::bail!("could not save {name}: {e}");
+            }
+            tokio::fs::rename(&part, &target)
+                .await
+                .with_context(|| format!("could not save {name}"))?;
+        }
+        // Every file is in place: the save is done even if the empty folder stays behind.
+        if let Err(e) = staging.finish() {
+            tracing::warn!("could not remove the folder used for saving: {e}");
         }
         Ok(match plan.values().collect::<Vec<_>>().as_slice() {
             [single] => dest.join(single),

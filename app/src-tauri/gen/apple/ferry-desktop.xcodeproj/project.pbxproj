@@ -23,10 +23,13 @@
 		6312EA07AED5D2EFC6D75B64 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8DAE9044EE5816841FD0A03B /* Metal.framework */; };
 		63C3B505E336E57415000B91 /* FerryLiveActivity.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = B897CAAB08121DD38A518C82 /* FerryLiveActivity.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		8D1D558E08BCED544D08413F /* FerryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0ED1A4EEF4EDA9A2236B2B4E /* FerryUITests.swift */; };
+		963044AC145BEDE09F862474 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EC001E5FAC031EDD28C5841C /* PrivacyInfo.xcprivacy */; };
+		A5F6AEA7023BD64CA69A67A6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CC09A26EC6AC01AB034B8708 /* PrivacyInfo.xcprivacy */; };
 		AA2A7541E02E95573FAC523F /* ActivityKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7967E241887D294EE5C64432 /* ActivityKit.framework */; };
 		B4C35E7721F19C2FDFC0471B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 444C0FF6A8EBFD060D639796 /* Assets.xcassets */; };
 		B6897D4D5FC2135EB0231119 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 33224A08DA78A1D7A1D5D319 /* SystemConfiguration.framework */; };
 		C0F4E9BE246DBECF981E8E4A /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 441A16F11769A0836DF0A941 /* MetalKit.framework */; };
+		C376C5D97D64F2034E97D740 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 820637F6F05A6ED835890795 /* PrivacyInfo.xcprivacy */; };
 		D6D4B1CCEC1C310CBBC1264A /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 8B40D63D284EB09DE04469AF /* SwiftUI.framework */; };
 		DD2AEA3A4F72F6DA0BDF6F10 /* libapp.a in Frameworks */ = {isa = PBXBuildFile; fileRef = BE014A1CB4F5B00E4BB83AF8 /* libapp.a */; };
 		E292E7463D8F6C2F7D2D45D4 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 44BA8319D7006077CBA1C54A /* WebKit.framework */; };
@@ -91,6 +94,7 @@
 		66387141DADB5F29FF77FFE2 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		7967E241887D294EE5C64432 /* ActivityKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = ActivityKit.framework; path = System/Library/Frameworks/ActivityKit.framework; sourceTree = SDKROOT; };
 		7B979E525C406CDE7B8C60FE /* updates.rs */ = {isa = PBXFileReference; path = updates.rs; sourceTree = "<group>"; };
+		820637F6F05A6ED835890795 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		8B40D63D284EB09DE04469AF /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		8DAE9044EE5816841FD0A03B /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
 		9028310491EC98CBB51490DF /* ios */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ios; path = "../../plugins/ferry-mobile/ios"; sourceTree = SOURCE_ROOT; };
@@ -111,8 +115,10 @@
 		B9995C18E3B4E0DB4EAE239A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BA25AC193EAD705A08F633C4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BE014A1CB4F5B00E4BB83AF8 /* libapp.a */ = {isa = PBXFileReference; lastKnownFileType = archive.ar; path = libapp.a; sourceTree = "<group>"; };
+		CC09A26EC6AC01AB034B8708 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D8CB1522058B32E16CB34DB4 /* ios_updates.rs */ = {isa = PBXFileReference; path = ios_updates.rs; sourceTree = "<group>"; };
 		E50596DC54C1F369B4177B34 /* phone_ui.rs */ = {isa = PBXFileReference; path = phone_ui.rs; sourceTree = "<group>"; };
+		EC001E5FAC031EDD28C5841C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		EE08ED0A1CDF447F5423B0EF /* ferry-desktop_iOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = "ferry-desktop_iOS.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		EEDF13D2134262E8EC79DFC6 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		F162E2D4E725E2F1219D4DE6 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
@@ -222,6 +228,7 @@
 			children = (
 				285107A2E23B28A7EF5B00F2 /* FerryShare.entitlements */,
 				AD27472A0CE0DB7EBBFA48F4 /* Info.plist */,
+				CC09A26EC6AC01AB034B8708 /* PrivacyInfo.xcprivacy */,
 				FE35E21B34FE0FCC9F7CD929 /* ShareViewController.swift */,
 			);
 			path = FerryShare;
@@ -249,6 +256,7 @@
 			children = (
 				AB8F7046DB9F09972F6405AD /* FerryLiveActivity.entitlements */,
 				BA25AC193EAD705A08F633C4 /* Info.plist */,
+				EC001E5FAC031EDD28C5841C /* PrivacyInfo.xcprivacy */,
 				A4C0B84875F075DB118AF83C /* TransferLiveActivity.swift */,
 			);
 			path = FerryLiveActivity;
@@ -286,6 +294,7 @@
 			children = (
 				B1BB672E3BEF03E690C09A37 /* ferry-desktop_iOS.entitlements */,
 				B9995C18E3B4E0DB4EAE239A /* Info.plist */,
+				820637F6F05A6ED835890795 /* PrivacyInfo.xcprivacy */,
 			);
 			path = "ferry-desktop_iOS";
 			sourceTree = "<group>";
@@ -335,6 +344,7 @@
 			buildConfigurationList = C56CD1CA5612BC397CB787AE /* Build configuration list for PBXNativeTarget "FerryLiveActivity" */;
 			buildPhases = (
 				DC41FB5CAFE8A468A8A8FE05 /* Sources */,
+				340C9713EA6A416DA3B468AB /* Resources */,
 				4BF927960F1A3E7E0AAB87F4 /* Frameworks */,
 			);
 			buildRules = (
@@ -354,6 +364,7 @@
 			buildConfigurationList = 29C2D0BC6AC42F38607AF386 /* Build configuration list for PBXNativeTarget "FerryShare" */;
 			buildPhases = (
 				A62EA463B4A120CAFDF00790 /* Sources */,
+				2D5C98C337E34DBEC762766F /* Resources */,
 				074444B9C0A31C406EFA2E43 /* Frameworks */,
 			);
 			buildRules = (
@@ -451,7 +462,24 @@
 			files = (
 				B4C35E7721F19C2FDFC0471B /* Assets.xcassets in Resources */,
 				1E64A099B6B468B14ED9197C /* LaunchScreen.storyboard in Resources */,
+				C376C5D97D64F2034E97D740 /* PrivacyInfo.xcprivacy in Resources */,
 				06EC3176FBC6200DEF39170E /* assets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2D5C98C337E34DBEC762766F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5F6AEA7023BD64CA69A67A6 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		340C9713EA6A416DA3B468AB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				963044AC145BEDE09F862474 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
