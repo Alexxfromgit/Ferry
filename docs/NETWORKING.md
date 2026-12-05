@@ -143,9 +143,12 @@ Things to know:
   much data passes, though not the data itself. **Hide my IP address**, below, keeps your
   address from the other device.
 - **Downloads need free space twice, briefly.** Received data first goes into Ferry's own
-  storage (in the local app data folder) and is then moved to the chosen folder. On the same
-  drive this is a quick move; on another drive it is a copy, so the system drive needs room for
-  the whole download until it finishes. Ferry's copy is cleaned up within about ten minutes.
+  storage (in the local app data folder) and is then copied to the chosen folder. Where the
+  drive can clone files (APFS on every Mac and iPhone, Btrfs, XFS, ReFS) and the folder is on
+  the same drive, the copy is instant and takes no extra space; elsewhere (ext4, NTFS, another
+  drive) it is a full copy, so the download needs room twice. Ferry's copy goes within a minute or
+  two while Ferry runs, or when it next starts with nothing shared or downloading. Ferry
+  copies rather than moves so that its storage never depends on files you may delete.
 - **Names that can't be saved everywhere are refused.** A share containing file names that are
   invalid on Windows (such as `NUL` or names ending in a dot) or names that differ only in case
   is rejected before anything is downloaded, so no file is silently lost or merged.
@@ -155,7 +158,7 @@ Things to know:
   networks is enough for most cases.
 - **On phones, Ferry works with copies.** Phones download into Ferry's own storage, then put
   the files where people find them: Downloads/Ferry on Android, and **Files → On My iPhone →
-  Ferry** on iPhone (moved there, not copied, so it takes no extra room). To send, Ferry first
+  Ferry** on iPhone (an APFS clone, so it takes no extra room). To send, Ferry first
   copies the picked files (or files shared to it from another app's share sheet) into its own
   storage, because the phone only lends them to the app for a while. On Android the copy is
   deleted when the share is removed; on iPhone Ferry's store keeps it, because iOS may move an

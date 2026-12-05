@@ -65,9 +65,14 @@ const MAX_HASH_SEQ_SIZE: u64 = 32 * 1024 * 1024;
 const MAX_META_SIZE: u64 = 16 * 1024 * 1024;
 /// How often progress events are emitted at most.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(250);
-/// Garbage collection reclaims data of removed shares and finished downloads.
-/// Files shared by reference are never deleted by GC, only Ferry's own copies.
-const GC_INTERVAL: Duration = Duration::from_secs(600);
+/// Garbage collection reclaims data of removed shares and finished downloads. Files shared by
+/// reference are never deleted by GC, only Ferry's own copies, and only GC can drop the
+/// store's record of a file someone has deleted (iroh-blobs has no other way to delete an
+/// entry). A record of a missing file makes downloads of that content fail, and a finished
+/// download's copy takes space until GC runs, so GC runs often: the first run waits a whole
+/// interval after every start, which a phone or the CLI rarely reached at ten minutes. A run
+/// reads the tags and lists the store's entries, which is cheap at Ferry's sizes.
+const GC_INTERVAL: Duration = Duration::from_secs(60);
 const IMPORT_PARALLELISM: usize = 4;
 /// How many file names a preview carries; the UI shows a few, the CLI up to 20.
 pub const PREVIEW_FILES: usize = 200;
@@ -77,6 +82,33 @@ const PASSWORD_CHECKS: usize = 2;
 /// bounds only the connection: asking for the share there may take longer, for a password
 /// check (which has its own time limit, see `protocol`).
 const LAN_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// Open the blob store. A store that no tag protects holds only garbage (what's left of
+/// finished downloads and removed shares, and records of files deleted since), which GC would
+/// remove anyway: it is cleared now rather than a GC interval from now. That bounds the CLI's
+/// store, whose `get` rarely runs long enough for GC.
+async fn open_store(store_dir: &Path) -> anyhow::Result<FsStore> {
+    let load = || async {
+        std::fs::create_dir_all(store_dir)?;
+        let mut options = Options::new(store_dir);
+        options.gc = Some(GcConfig {
+            interval: GC_INTERVAL,
+            add_protected: None,
+        });
+        FsStore::load_with_opts(store_dir.join("blobs.db"), options)
+            .await
+            .context("opening blob store")
+    };
+    let store = load().await?;
+    let unprotected = store.tags().list().await?.next().await.is_none();
+    if !unprotected || store.blobs().list().stream().await?.next().await.is_none() {
+        return Ok(store);
+    }
+    tracing::info!("clearing the blob store: nothing in it is shared or downloading");
+    store.shutdown().await.context("closing blob store")?;
+    std::fs::remove_dir_all(store_dir).context("clearing blob store")?;
+    load().await
+}
 
 fn share_tag(hash: &Hash) -> String {
     format!("ferry/share/{}", hash.to_hex())
@@ -324,16 +356,7 @@ impl Node {
             .await
             .context("binding network endpoint")?;
 
-        let store_dir = data_dir.join("store");
-        std::fs::create_dir_all(&store_dir)?;
-        let mut options = Options::new(&store_dir);
-        options.gc = Some(GcConfig {
-            interval: GC_INTERVAL,
-            add_protected: None,
-        });
-        let store = FsStore::load_with_opts(store_dir.join("blobs.db"), options)
-            .await
-            .context("opening blob store")?;
+        let store = open_store(&data_dir.join("store")).await?;
 
         let registry_path = data_dir.join("registry.json");
         let (mut registry, legacy_lists) = Registry::load(&registry_path)?;
@@ -1970,11 +1993,11 @@ impl Node {
 
     /// Save a downloaded collection into `dest`. Existing files are never overwritten: a
     /// clashing top-level file or folder gets a ` (n)` suffix. The chosen names are stored, so
-    /// a retried save writes to the same place. The data is copied (cloned, without using
-    /// more space, where the file system can: APFS, Btrfs, XFS, ReFS), never moved: a moved
-    /// file stays on the store's record as its data, and once the person deletes or moves it,
-    /// that record makes every later download of the same content fail (iroh-blobs poisons an
-    /// entry whose data it can't open). GC reclaims the store's own copy.
+    /// a retried save writes to the same place. The data is copied (cloned where the file
+    /// system can: APFS, Btrfs, XFS, ReFS), never moved: a moved file stays on the store's
+    /// record as its data, and once the person deletes or moves it, that record makes every
+    /// later download of the same content fail (iroh-blobs poisons an entry whose data it
+    /// can't open). The store's own copy stays until GC (see [`GC_INTERVAL`]).
     async fn export(
         &self,
         id: &str,
@@ -2027,21 +2050,38 @@ impl Node {
             if let Some(parent) = target.parent() {
                 tokio::fs::create_dir_all(parent).await?;
             }
+            // Written under a hidden name and renamed once complete, so an interrupted save
+            // (on a drive that copies rather than clones) leaves no truncated file under the
+            // real name. Removing a leftover first also removes a link planted there, rather
+            // than writing through it.
+            let part = target.with_file_name(format!(".{}.ferry-part", &hash.to_hex()[..16]));
+            match tokio::fs::remove_file(&part).await {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
             let mut stream = self
                 .inner
                 .store
                 .export_with_opts(ExportOptions {
                     hash: *hash,
-                    target,
+                    target: part.clone(),
                     mode: ExportMode::Copy,
                 })
                 .stream()
                 .await;
+            let mut failed = None;
             while let Some(item) = stream.next().await {
                 if let ExportProgressItem::Error(e) = item {
-                    anyhow::bail!("could not save {name}: {e}");
+                    failed = Some(e);
                 }
             }
+            if let Some(e) = failed {
+                tokio::fs::remove_file(&part).await.ok();
+                anyhow::bail!("could not save {name}: {e}");
+            }
+            tokio::fs::rename(&part, &target)
+                .await
+                .with_context(|| format!("could not save {name}"))?;
         }
         Ok(match plan.values().collect::<Vec<_>>().as_slice() {
             [single] => dest.join(single),

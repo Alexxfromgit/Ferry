@@ -186,9 +186,18 @@ async fn share_folder_preview_and_download() {
     receiver.shutdown().await.unwrap();
 }
 
-/// Saved files belong to the person: deleting them, then receiving the same share again (as
-/// before GC has run, and after a restart), downloads it afresh instead of failing on the
-/// store's memory of the deleted files.
+/// The data files a node's blob store keeps (data too large to keep in its database).
+fn store_data_files(node_dir: &Path) -> usize {
+    walkdir::WalkDir::new(node_dir.join("store"))
+        .into_iter()
+        .filter_map(Result::ok)
+        .filter(|e| e.path().extension().is_some_and(|x| x == "data"))
+        .count()
+}
+
+/// Saved files belong to the person: once they delete them, receiving the same share again
+/// works, both while the store still has its own copy (before GC) and after a restart, which
+/// clears a store that nothing protects, so the share really is downloaded again.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_share_can_be_received_again_after_its_files_are_deleted() {
     init_tracing();
@@ -208,8 +217,15 @@ async fn a_share_can_be_received_again_after_its_files_are_deleted() {
 
     for round in 0..3 {
         if round == 2 {
+            // The store still has its copy of the picture from the first round.
+            assert_eq!(store_data_files(&receiver_dir), 1);
             receiver.shutdown().await.unwrap();
             receiver = node(&receiver_dir).await;
+            assert_eq!(
+                store_data_files(&receiver_dir),
+                0,
+                "the store wasn't cleared"
+            );
         }
         let started = receiver
             .start_download(&link, None, dest.clone())
@@ -225,6 +241,16 @@ async fn a_share_can_be_received_again_after_its_files_are_deleted() {
         let saved = done.saved_path.unwrap();
         assert_eq!(saved, dest.join("Sample"), "round {round}");
         assert_eq!(std::fs::read(saved.join("picture.png")).unwrap(), picture);
+        assert_eq!(
+            std::fs::read(saved.join("hello.txt")).unwrap(),
+            b"Sent with Ferry."
+        );
+        let leftovers: Vec<_> = std::fs::read_dir(&saved)
+            .unwrap()
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| n.ends_with(".ferry-part"))
+            .collect();
+        assert!(leftovers.is_empty(), "round {round}: {leftovers:?}");
         std::fs::remove_dir_all(&saved).unwrap();
         receiver.remove_download(&started.id).await.unwrap();
     }
