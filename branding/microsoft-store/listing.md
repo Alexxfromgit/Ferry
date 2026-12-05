@@ -43,7 +43,8 @@ Content rating). Answering here:
   engine, news or educational:** No.
 - **Ratings from a ratings board, or physical media:** No.
 
-Expect a rating such as IARC 3+/PEGI 3 with the descriptor "Users Interact".
+IARC rates Ferry 12+ to 14+ depending on the region's board (12+ on Google Play), with the
+descriptor "Users Interact". Ferry isn't made for children.
 
 ## Packages
 
