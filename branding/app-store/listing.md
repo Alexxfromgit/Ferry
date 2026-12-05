@@ -78,6 +78,23 @@ end-to-end encrypted.
 
 ## Screenshots
 
-`screenshots/1320x2868` (iPhone 17 Pro Max, the large Dynamic Island size) and
-`screenshots/1206x2622` (iPhone 17, the medium size, which App Store Connect requires). Made
-with `scripts/ios-store-screenshots.sh`; see docs/RELEASING.md.
+Under **App Previews and Screenshots**, upload each numbered JPEG gallery to its display size.
+
+- [1206 × 2622](screenshots/1206x2622) for iPhone with Dynamic Island (medium display).
+- [1320 × 2868](screenshots/1320x2868) for iPhone with Dynamic Island (large display).
+
+The English gallery starts with Send, QR tickets, and Receive Preview, followed by Downloads,
+Dynamic Island, the Photos share sheet, and connection settings. The artwork uses native
+simulator captures from `scripts/ios-store-screenshots.sh`. See [the release guide](../../docs/RELEASING.md)
+for recapture and [Apple’s screenshot specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
+for accepted sizes.
+
+## Header and search results
+
+In App Store Connect, use **Product Page Information → Header and Search Results** for these files.
+
+- [Product page header](creative-assets/product-page-header-3840x1646.png), 3840 × 1646 PNG.
+- [Search results](creative-assets/search-results-3840x2560.jpg), 3840 × 2560 JPEG.
+
+These creative placements appear on iOS and iPadOS 27 or later. Use App Store Connect’s
+preview to check both placements before submission. See [Apple’s creative asset specifications](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications).

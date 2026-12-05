@@ -10,8 +10,8 @@
 # Runs on one simulator per App Store size, iPhone 17 Pro Max (1320×2868) and iPhone 17
 # (1206×2622): its own "Ferry Store …" ones, erased first; or FERRY_STORE_SIMULATORS="<udid>…"
 # (not erased). The frames go to
-# FERRY_UI_OUT/<width>x<height> (default: a new temporary folder); pick the best ones into
-# branding/app-store/screenshots/<width>x<height>/ (see docs/RELEASING.md).
+# FERRY_UI_OUT/<width>x<height> (default: a new temporary folder). Use them as source frames
+# for the artwork in branding/app-store/screenshots/ (see docs/RELEASING.md).
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 root=$PWD
