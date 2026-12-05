@@ -82,6 +82,10 @@ targets:
       properties:
         com.apple.security.application-groups:
           - group.com.xenvaultinteractive.ferry
+        # Share links (https://ferry.xenvaultinteractive.com/s…) open in Ferry: the website serves
+        # the matching apple-app-site-association (xenvaultinteractive-com, lib/ferry.ts).
+        com.apple.developer.associated-domains:
+          - applinks:ferry.xenvaultinteractive.com
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
