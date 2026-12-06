@@ -1,0 +1,132 @@
+name: Dependabot notices
+
+# Dependabot updates Cargo.lock and app/package.json but not THIRD_PARTY_NOTICES.md, so CI's
+# notices check fails on its pull requests (and on main, if one is merged anyway). This
+# regenerates the file on each Dependabot push and commits it to the pull request's branch.
+#
+# Runs Dependabot starts get a read-only GITHUB_TOKEN and only Dependabot secrets. A push made
+# with GITHUB_TOKEN wouldn't start CI either, leaving the required checks unreported. So the push
+# uses NOTICES_TOKEN, a Dependabot secret (see docs/RELEASING.md).
+#
+# The regenerate job builds the updated dependencies, so their build scripts run there; it has
+# no secrets and only uploads the regenerated file. The commit job runs nothing from the branch:
+# it copies that one file in, commits and pushes.
+
+on:
+  push:
+    branches: ['dependabot/cargo/**', 'dependabot/npm_and_yarn/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-notices-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    name: Regenerate THIRD_PARTY_NOTICES.md
+    # The commit this workflow pushes is by the token's owner, so it doesn't run again on it.
+    if: github.repository == 'Alexxfromgit/Ferry' && github.actor == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm --prefix app ci
+      # The Android list comes from Gradle, which needs the Android project's generated
+      # tauri.settings.gradle. Building the Play app (as CI does) writes it.
+      - name: Build the Play app
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          ORG_GRADLE_PROJECT_ferryDist=play npm --prefix app run tauri android build -- --debug --apk --target aarch64
+      - name: Regenerate the notices
+        run: |
+          node scripts/third-party-notices.mjs
+          node scripts/third-party-notices.mjs --check
+      - id: diff
+        name: Did the notices change?
+        run: |
+          if git diff --quiet -- THIRD_PARTY_NOTICES.md; then
+            echo "THIRD_PARTY_NOTICES.md is already up to date"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat -- THIRD_PARTY_NOTICES.md
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: third-party-notices
+          path: THIRD_PARTY_NOTICES.md
+          retention-days: 1
+          if-no-files-found: error
+
+  commit:
+    name: Commit THIRD_PARTY_NOTICES.md
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_NOTICES_TOKEN: ${{ secrets.NOTICES_TOKEN != '' }}
+    steps:
+      - name: Check the token
+        if: env.HAS_NOTICES_TOKEN == 'false'
+        run: |
+          echo "::error::THIRD_PARTY_NOTICES.md needs updating, but the NOTICES_TOKEN Dependabot secret isn't set (see docs/RELEASING.md). Run \`node scripts/third-party-notices.mjs\` and push the result to this branch."
+          exit 1
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+          token: ${{ secrets.NOTICES_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: third-party-notices
+          path: ${{ runner.temp }}/notices
+      - name: Commit and push
+        env:
+          BRANCH: ${{ github.ref_name }}
+          REGENERATED_FROM: ${{ github.sha }}
+          NOTICES: ${{ runner.temp }}/notices/THIRD_PARTY_NOTICES.md
+        run: |
+          set -euo pipefail
+          # A newer Dependabot push has its own run, which regenerates from that commit.
+          if [[ "$(git rev-parse HEAD)" != "$REGENERATED_FROM" ]]; then
+            echo "::notice::$BRANCH moved on since $REGENERATED_FROM; its newer run updates the notices."
+            exit 0
+          fi
+          if [[ ! -f "$NOTICES" || -L "$NOTICES" ]]; then
+            echo "::error::The regenerated THIRD_PARTY_NOTICES.md is missing"
+            exit 1
+          fi
+          cp "$NOTICES" THIRD_PARTY_NOTICES.md
+          if git diff --quiet; then
+            echo "THIRD_PARTY_NOTICES.md is already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # [dependabot skip] lets Dependabot keep rebasing this branch: it replaces this commit,
+          # and this workflow runs again on the result.
+          git commit -q -m "deps: regenerate THIRD_PARTY_NOTICES.md" -m "[dependabot skip]" -- THIRD_PARTY_NOTICES.md
+          git push origin "HEAD:refs/heads/$BRANCH"

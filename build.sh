@@ -24,6 +24,7 @@ npm --prefix app ci
 
 if "$check"; then
     node scripts/license-headers.mjs
+    node scripts/third-party-notices.mjs --check --skip-android
     npm --prefix app run check
     npm --prefix app test
     npm --prefix app run build

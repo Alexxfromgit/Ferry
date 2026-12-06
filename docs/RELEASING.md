@@ -25,7 +25,28 @@ lets the generated release PR trigger its CI checks. Run **Release** on `main` a
 the secret to start Release Please.
 [Release Please Action](https://github.com/googleapis/release-please-action)
 
-### Configure updater signing
+### Third-party notices
+
+`THIRD_PARTY_NOTICES.md` lists every Rust crate, bundled npm package and Android library, and
+CI fails when it doesn't match `Cargo.lock`, `app/package.json` and the Android build. The
+Checks jobs check the Rust and npm lists early; the Android job checks all three.
+
+Dependabot doesn't update the file, so the **Dependabot notices** workflow does. On each push
+to a Dependabot Cargo or npm branch, it builds the Play app, regenerates the file and commits
+it to the branch, and CI then runs on that commit. The commit message carries
+`[dependabot skip]`, so Dependabot still rebases the branch; the workflow then runs again. It
+needs a token that can push and start CI, stored where Dependabot's runs can read it:
+
+1. Create a fine-grained personal access token for this repository only, with **Contents**
+   read/write. (If `RELEASE_TOKEN` is such a token, its value works too.)
+2. Add it as a **Dependabot** secret named `NOTICES_TOKEN` (**Settings** > **Secrets and
+   variables** > **Dependabot**). Actions secrets aren't available to Dependabot's runs.
+
+Without the secret, the workflow's commit job fails with a message saying so; regenerate the
+file by hand with `node scripts/third-party-notices.mjs` and push it to the branch. Do the same
+for a dependency change Dependabot didn't make. Gradle libraries aren't updated by Dependabot;
+after changing one, regenerate the file with the Android project built (see CONTRIBUTING.md).
+
 
 Generate a dedicated Tauri updater key from the repository root after installing
 the app dependencies. Use a path outside the repository and keep a secure backup of
