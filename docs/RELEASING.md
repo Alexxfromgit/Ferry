@@ -429,7 +429,8 @@ apart from an installer copy's, and removed when the app is uninstalled.
    Administrator** role in the tenant and associate the tenant as that user). Then, under
    **User management → Microsoft Entra applications**, create an application with the
    **Manager** role (any HTTPS reply URL) and add a key. The key lasts at most two years:
-   replace `MSSTORE_CLIENT_SECRET` before it expires.
+   replace `MSSTORE_CLIENT_SECRET` before it expires. The current key was added on
+   2026-12-02, so it expires by 2028-12-02 at the latest (Partner Center shows the exact date).
 3. Create an environment named `microsoft-store` under **Settings → Environments**:
 
 | Kind | Name | Value |
@@ -449,15 +450,16 @@ on `MSSTORE_SUBMISSION`:
 
 - **unset**: does nothing more; upload the artifact by hand in Partner Center;
 - **`draft`**: replaces the pending submission with a copy of the last published one holding
-  this bundle, and leaves it as a draft to review and submit in Partner Center;
+  this bundle, and leaves it as a draft to review and submit in Partner Center. The copy keeps
+  the last submission's **What's new** text: replace it before you submit;
 - **`submit`**: does the same and submits it for certification.
 
 The Store version of Ferry `x.y.z` is `(x+1).y.z.0`: Ferry 0.4.0 is 1.4.0.0 there (Windows
 shows it under **Installed apps**), and 1.0.0 will be 2.0.0.0. MSIX takes four parts, and the
 Store needs the first above 0 and the last at 0. The mapping keeps every release newer than the
 last; keep it, as the Store won't take a lower version once one is published. CI can only
-update an app that has a published submission: keep `MSSTORE_SUBMISSION` unset until the first
-one is through.
+update an app that has a published submission. The first one, Ferry 0.5.0 (Store 1.5.0.0), went
+through in December 2026; since then `MSSTORE_SUBMISSION` is `draft`.
 
 ### The first submission
 
