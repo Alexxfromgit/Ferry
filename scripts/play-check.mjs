@@ -13,8 +13,9 @@ try {
   if (!account) throw new PlayError("PLAY_SERVICE_ACCOUNT_JSON isn't set");
   const { internal, uploaded } = await playVersionCodes(account, packageName);
   const latest = internal[0];
+  // Not the account's email: CI prints this, and the logs of a public repository are public.
   console.log(
-    `ok: ${account.client_email} can publish ${packageName}; ${uploaded.length} build(s) uploaded, ` +
+    `ok: the service account can publish ${packageName}; ${uploaded.length} build(s) uploaded, ` +
       `internal track: ${latest ? `${latest.name ?? latest.versionCodes?.join(", ")} (${latest.status})` : "empty"}`,
   );
 } catch (err) {

@@ -41,7 +41,7 @@ async function accessToken(account) {
     body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion }),
   });
   if (!response.ok) {
-    throw new PlayError(`Google refused the service account key (${response.status}). Create a new JSON key for ${account.client_email}.`);
+    throw new PlayError(`Google refused the service account key (${response.status}). Create a new JSON key for the service account in PLAY_SERVICE_ACCOUNT_JSON (its client_email).`);
   }
   return (await response.json()).access_token;
 }
