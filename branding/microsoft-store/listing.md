@@ -86,7 +86,7 @@ PRIVATE BY DESIGN
 • No account, no sign-up, no ads, no analytics.
 
 WORKS WITH YOUR PHONE
-Ferry is also available for Android, iPhone, macOS and Linux. Send from your PC to a friend's phone, from your phone to your laptop, or between any two devices running Ferry.
+Ferry is also available for Android, macOS and Linux, and is coming to iPhone. Send from your PC to a friend's phone, from your phone to your laptop, or between any two devices running Ferry.
 
 GOOD TO KNOW
 • The sender's device has to be online with sharing on until the download finishes.
@@ -96,7 +96,10 @@ Ferry is free and open source under the GPL-3.0 license, made by Oleksandr Rubts
 
 ### What's new in this version
 
-First release in the Microsoft Store. Updates now arrive through the Store.
+Replace it with every submission: a draft from CI copies the last published submission, this
+text included. Say what changed on Windows; CHANGELOG.md lists everything.
+
+- 1.5.0.0 (Ferry 0.5.0): First release in the Microsoft Store. Updates now arrive through the Store.
 
 ### Product features (up to 20, max 200 each)
 
@@ -107,7 +110,7 @@ First release in the Microsoft Store. Updates now arrive through the Store.
 - Password-protect a share
 - Resumable downloads
 - Hide your IP address behind an encrypted relay
-- Works with Ferry on Android, iPhone, macOS and Linux
+- Works with Ferry on Android, macOS and Linux
 - No account, no cloud, no ads, no analytics
 - Free and open source (GPL-3.0)
 

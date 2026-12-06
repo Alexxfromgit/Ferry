@@ -20,6 +20,7 @@ Latest version: **0.5.0** · [Release notes][notes] · [All releases](https://gi
 
 | Platform | Download | Also available |
 | --- | --- | --- |
+| Windows (x64 and ARM64) | [Microsoft Store][microsoft-store] | `winget install 9NJCVQ2RPHTT` |
 | Windows x64 | [Installer (.exe)][windows-x64-exe] | [.msi][windows-x64-msi] |
 | Windows ARM64 | [Installer (.exe)][windows-arm64-exe] | [.msi][windows-arm64-msi] |
 | macOS, Apple silicon | [Disk image (.dmg)][macos-arm64-dmg] | [.pkg][macos-arm64-pkg] |
@@ -49,6 +50,10 @@ Latest version: **0.5.0** · [Release notes][notes] · [All releases](https://gi
 
 Every release lists its checksums in `SHA256SUMS.txt` and carries GitHub build attestations.
 [Verifying a download](docs/RELEASING.md#verifying-downloads) explains how to check them.
+On Windows, the Microsoft Store version is signed by Microsoft and updated by the Store; the
+installers above aren't code-signed yet and update themselves.
+
+[microsoft-store]: https://apps.microsoft.com/detail/9NJCVQ2RPHTT
 
 ## Highlights
 
@@ -103,9 +108,9 @@ networks. Turn sharing off to stop access. [How Ferry connects](docs/NETWORKING.
 
 | Platform | Updates | Status |
 | --- | --- | --- |
-| Windows x64 | In the app | Tested. Installers aren't code-signed yet, so SmartScreen asks you to confirm. |
+| Windows x64 | The Microsoft Store, or in the app | Tested. The Store version is signed by Microsoft; the installers aren't code-signed yet, so SmartScreen asks you to confirm. |
 | macOS (Apple silicon and Intel) | In the app | Tested. Signed ad hoc but not notarized, so open it with right-click → **Open** the first time. |
-| Windows ARM64 | In the app | Built and checked by CI on ARM64; not yet tested on a device. Not code-signed, like the x64 installers. |
+| Windows ARM64 | The Microsoft Store, or in the app | Built and checked by CI on ARM64; not yet tested on a device. Signed the same way as x64. |
 | Linux x64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Testing in progress. The `.rpm` is new and not yet tested on a device. |
 | Linux ARM64 | AppImage in the app; `.deb` and `.rpm` through your package manager | Built and checked by CI on ARM64; not yet tested on a device. |
 | Android 10+ | In the app (the APK checks for new versions) | Tested. |
