@@ -17,6 +17,7 @@ try {
 
     if ($Check) {
         node scripts/license-headers.mjs
+        node scripts/third-party-notices.mjs --check --skip-android
         npm.cmd --prefix app run check
         npm.cmd --prefix app test
         npm.cmd --prefix app run build

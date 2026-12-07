@@ -10,12 +10,18 @@
 //
 // With --check (as CI runs it), nothing is written: it fails if the file differs from what it
 // would write, naming the entries that differ, and if Gradle can't list the Android libraries.
+// --skip-android doesn't run Gradle and keeps the Android list already in the file, so
+// `--check --skip-android` checks everything else without the Android project (CI's Checks job).
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 const check = process.argv.includes("--check");
+const skipAndroid = process.argv.includes("--skip-android");
+// Windows checkouts may have CRLF line endings (.gitattributes has text=auto).
+const readNotices = () =>
+  existsSync("THIRD_PARTY_NOTICES.md") ? readFileSync("THIRD_PARTY_NOTICES.md", "utf8").replace(/\r\n/g, "\n") : "";
 
 const meta = JSON.parse(
   execSync("cargo metadata --format-version 1 --locked", { maxBuffer: 1 << 28 }).toString(),
@@ -124,19 +130,28 @@ from Gradle's resolved dependencies and the license each library publishes.
 ${sectionsOf(groups)}`;
 }
 
-let android;
-try {
-  android = androidSection();
-} catch (err) {
-  // A check that kept the old Android list would pass without having looked at it.
-  if (check) {
-    console.error(`can't check the Android libraries: Gradle didn't run (${String(err.message).split("\n")[0]})`);
-    process.exit(1);
-  }
-  const previous = existsSync("THIRD_PARTY_NOTICES.md") ? readFileSync("THIRD_PARTY_NOTICES.md", "utf8") : "";
+/** The Android list already in THIRD_PARTY_NOTICES.md. */
+function previousAndroidSection() {
+  const previous = readNotices();
   const at = previous.indexOf(ANDROID_HEADING);
-  android = at >= 0 ? `${previous.slice(at).trimEnd()}\n` : "";
-  console.warn(`kept the previous Android list (Gradle didn't run: ${String(err.message).split("\n")[0]})`);
+  return at >= 0 ? `${previous.slice(at).trimEnd()}\n` : "";
+}
+
+let android;
+if (skipAndroid) {
+  android = previousAndroidSection();
+} else {
+  try {
+    android = androidSection();
+  } catch (err) {
+    // A check that kept the old Android list would pass without having looked at it.
+    if (check) {
+      console.error(`can't check the Android libraries: Gradle didn't run (${String(err.message).split("\n")[0]})`);
+      process.exit(1);
+    }
+    android = previousAndroidSection();
+    console.warn(`kept the previous Android list (Gradle didn't run: ${String(err.message).split("\n")[0]})`);
+  }
 }
 
 const notices = `# Third-party notices
@@ -230,9 +245,9 @@ if (!check) {
   writeFileSync("THIRD_PARTY_NOTICES.md", notices);
   console.log(`wrote THIRD_PARTY_NOTICES.md (${byLicense.size} license groups${android ? ", Android libraries included" : ""})`);
 } else {
-  const current = existsSync("THIRD_PARTY_NOTICES.md") ? readFileSync("THIRD_PARTY_NOTICES.md", "utf8") : "";
+  const current = readNotices();
   if (current === notices) {
-    console.log("THIRD_PARTY_NOTICES.md is up to date");
+    console.log(`THIRD_PARTY_NOTICES.md is up to date${skipAndroid ? " (the Android list wasn't checked)" : ""}`);
   } else {
     const want = entries(notices);
     const have = entries(current);

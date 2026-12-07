@@ -109,7 +109,8 @@ jobs:
       - name: Check each channel's package, permissions and libraries
         run: node scripts/android-release.mjs check-channels "$RUNNER_TEMP/ferry-play.apk" "$RUNNER_TEMP/ferry-direct.apk"
       # Here, where Gradle has the Android project ready, so all three lists are checked: Cargo.lock,
-      # the app's npm packages and the Android libraries.
+      # the app's npm packages and the Android libraries. (The Checks jobs check the first two early,
+      # through build.sh and build.ps1.)
       - name: THIRD_PARTY_NOTICES.md lists the current dependencies
         run: node scripts/third-party-notices.mjs --check
 
