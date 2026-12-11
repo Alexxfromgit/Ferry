@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.6.0](https://github.com/Alexxfromgit/Ferry/compare/v0.5.0...v0.6.0) (2026-12-11)
+
+
+### Features
+
+* **ios:** add privacy manifests to the app and its extensions ([#72](https://github.com/Alexxfromgit/Ferry/issues/72)) ([58cd83f](https://github.com/Alexxfromgit/Ferry/commit/58cd83f99310faed604a797c380cec52381a3f55))
+* **ios:** open share links in Ferry as universal links ([#71](https://github.com/Alexxfromgit/Ferry/issues/71)) ([4bba379](https://github.com/Alexxfromgit/Ferry/commit/4bba37937e7b44b31112d8c0cc637148ee67a9f0))
+
+
+### Bug Fixes
+
+* keep the Play service account's email out of CI logs ([#78](https://github.com/Alexxfromgit/Ferry/issues/78)) ([d3039e3](https://github.com/Alexxfromgit/Ferry/commit/d3039e3aedd99b7af28afde9c47ca71c264e23c0))
+* receive a share again after its saved files are deleted ([#73](https://github.com/Alexxfromgit/Ferry/issues/73)) ([0583f31](https://github.com/Alexxfromgit/Ferry/commit/0583f31ed0d504ad13600e4f1b6751ce1f5f0cc8))
+
+
+### Dependencies
+
+* bump cookie from 0.18.2 to 0.18.3 ([#47](https://github.com/Alexxfromgit/Ferry/issues/47)) ([f2078bf](https://github.com/Alexxfromgit/Ferry/commit/f2078bf87c1adc7c45573b1516192c46c0f465c0))
+* bump dirs from 6.0.0 to 7.0.0 ([#4](https://github.com/Alexxfromgit/Ferry/issues/4)) ([b2a9c2f](https://github.com/Alexxfromgit/Ferry/commit/b2a9c2fbdab0d99934aa101c112fcb5d8ad02e90))
+* bump walkdir from 2.5.0 to 2.5.1 ([#58](https://github.com/Alexxfromgit/Ferry/issues/58)) ([cad896f](https://github.com/Alexxfromgit/Ferry/commit/cad896f698ac3ee795edd61ff107c59f92071381))
+
 ## [0.5.0](https://github.com/Alexxfromgit/Ferry/compare/v0.4.0...v0.5.0) (2026-12-04)
 
 
