@@ -130,7 +130,7 @@ async_io_stream 0.3.3, pharos 0.5.3, ws_stream_wasm 0.7.5
 
 ### Apache-2.0 OR ISC OR MIT (3)
 
-hyper-rustls 0.27.10, rustls 0.23.46, rustls-native-certs 0.8.5
+hyper-rustls 0.27.10, rustls 0.23.48, rustls-native-certs 0.8.5
 
 ### ISC (3)
 
