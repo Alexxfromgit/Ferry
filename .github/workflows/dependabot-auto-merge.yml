@@ -53,9 +53,11 @@ jobs:
             if (deps.length === 0) { console.log("(Dependabot listed no dependencies)"); process.exit(0); }
             for (const d of deps) {
               const major = String(d.prevVersion ?? "").replace(/^v/, "").split(".")[0];
+              const fromStable = /^[0-9]+/.test(major) && Number(major) >= 1;
               const safe = d.updateType === "version-update:semver-patch" ||
-                (d.updateType === "version-update:semver-minor" && /^[1-9][0-9]*$/.test(major));
-              if (!safe) console.log(`${d.dependencyName} ${d.prevVersion || "?"} -> ${d.newVersion || "?"} (${d.updateType || "unknown"})`);
+                (d.updateType === "version-update:semver-minor" && fromStable);
+              if (!safe) console.log([d.dependencyName, d.prevVersion || "?", "->", d.newVersion || "?",
+                "(" + (d.updateType || "unknown") + ")"].join(" "));
             }
           ')
           if [[ -n "$risky" ]]; then
