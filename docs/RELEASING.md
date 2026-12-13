@@ -29,7 +29,7 @@ the secret to start Release Please.
 
 `THIRD_PARTY_NOTICES.md` lists every Rust crate, bundled npm package and Android library. The
 apps ship it, so what matters is the copy in each release. Nothing checks it on pull requests,
-and nobody needs to update it by hand:
+and nobody needs to regenerate it by hand:
 
 - **Releases:** the release builds regenerate the Rust and npm lists before building (`build.sh
   --bundle`, `build.ps1 -Bundle`, and the iOS and Android jobs in `release.yml`). Every installer
@@ -39,36 +39,12 @@ and nobody needs to update it by hand:
   `Cargo.lock`, `app/package.json`, `app/package-lock.json` or a Gradle file, and every Monday.
   It builds the Play app, regenerates the whole file (Android included), and if anything changed,
   opens a `chore: update the third-party notices` pull request from `chore/third-party-notices`
-  and turns on auto-merge, so it merges itself once CI passes. It uses `RELEASE_TOKEN`; without
-  it, the workflow only warns. Run it by hand from the Actions tab at any time.
+  (or updates the one already open) for you to review and merge. Nothing is merged
+  automatically. It uses `RELEASE_TOKEN`; without it, the workflow only warns. Run it by hand
+  from the Actions tab at any time.
 
 To regenerate the file locally, run `node scripts/third-party-notices.mjs` (see
 CONTRIBUTING.md).
-
-### Dependabot
-
-Dependabot opens one pull request a week per ecosystem for patch releases, plus one pull request
-for each minor or major update. Updates to iroh (with irpc, n0-* and netwatch) and Tauri come
-in their own groups, because those packages need matching versions.
-
-The **Dependabot auto-merge** workflow turns on auto-merge for the low-risk ones, so they
-merge themselves once the required checks pass:
-
-- **Merged automatically:** patch releases, and minor releases of packages at 1.0 or later.
-- **Left for you:** major updates, minor updates of 0.x packages (Cargo treats those as
-  breaking), and the iroh and Tauri groups. The job's log says why. GitHub Actions updates
-  change `.github/`, so they also need your approval as code owner.
-
-It needs a token whose merges start `main`'s workflows (a merge through `GITHUB_TOKEN`
-wouldn't), stored where Dependabot's runs can read it:
-
-1. Use a fine-grained personal access token for this repository only, with **Contents** and
-   **Pull requests** read/write. `RELEASE_TOKEN`'s value works.
-2. Add it as a **Dependabot** secret named `AUTOMERGE_TOKEN` (**Settings** > **Secrets and
-   variables** > **Dependabot**). Actions secrets aren't available to Dependabot's runs.
-
-Without the secret, nothing is merged automatically and nothing fails.
-
 
 Generate a dedicated Tauri updater key from the repository root after installing
 the app dependencies. Use a path outside the repository and keep a secure backup of

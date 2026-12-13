@@ -3,8 +3,9 @@ name: Third-party notices
 # Keeps main's THIRD_PARTY_NOTICES.md current without blocking anyone: pull requests aren't checked
 # against it, and release builds regenerate the Rust and npm lists themselves (build.sh, build.ps1
 # and release.yml). After main's dependencies change (and weekly, to catch anything else), this
-# regenerates the whole file, Android libraries included, and opens a pull request with it that
-# merges itself once CI passes.
+# regenerates the whole file, Android libraries included, and opens a pull request with it (or
+# updates the one already open) for the maintainer to review and merge. Nothing is merged
+# automatically.
 #
 # The regenerate job builds main's dependencies, so their build scripts run there; it has no
 # secrets and only uploads the file. The pull-request job runs nothing from the repository: it
@@ -143,9 +144,6 @@ jobs:
           if [[ -z "$pr" ]]; then
             pr=$(gh pr create --head "$BRANCH" --base main \
               --title "chore: update the third-party notices" \
-              --body "THIRD_PARTY_NOTICES.md regenerated from main at $REGENERATED_FROM by the [Third-party notices workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). It merges itself once CI passes.")
+              --body "THIRD_PARTY_NOTICES.md regenerated from main at $REGENERATED_FROM by the [Third-party notices workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). Review the diff and merge it when CI passes.")
           fi
-          echo "Pull request: $pr"
-          # Merges once the required checks pass. If auto-merge can't be turned on, the pull
-          # request stays open for a manual merge.
-          gh pr merge --auto --squash "$pr" || echo "::warning::Couldn't turn on auto-merge for $pr; merge it by hand."
+          echo "::notice::THIRD_PARTY_NOTICES.md is out of date on main; review and merge $pr"
