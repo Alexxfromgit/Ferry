@@ -49,6 +49,12 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          # Only main saves caches: each Rust cache is 0.2-1.4 GB, and copies saved by every pull
+          # request pushed the repository over GitHub's 10 GB limit, evicting main's caches (the
+          # Gradle one included, so Android builds hit Maven Central's rate limit). Pull requests
+          # restore main's.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -83,12 +89,14 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: gradle
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }} # Only main saves caches (see Checks).
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           key: android
+          save-if: ${{ github.ref == 'refs/heads/main' }} # Only main saves caches (see Checks).
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -125,6 +133,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ios
+          save-if: ${{ github.ref == 'refs/heads/main' }} # Only main saves caches (see Checks).
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -161,6 +170,8 @@ jobs:
         with:
           toolchain: '1.91'
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }} # Only main saves caches (see Checks).
       - run: cargo check --locked -p ferry-core -p ferry-cli --all-targets
 
   workflows:
