@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/Alexxfromgit/Ferry/compare/v0.6.0...v0.6.1) (2026-12-13)
+
+
+### Bug Fixes
+
+* **release:** stage only Ferry's installers, not Tauri's AppImage tools ([#96](https://github.com/Alexxfromgit/Ferry/issues/96)) ([0eef04a](https://github.com/Alexxfromgit/Ferry/commit/0eef04a7a1e255032c575dd460cb72d1e39a5d90))
+
 ## [0.6.0](https://github.com/Alexxfromgit/Ferry/compare/v0.5.0...v0.6.0) (2026-12-13)
 
 
