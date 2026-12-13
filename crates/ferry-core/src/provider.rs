@@ -33,16 +33,18 @@ use crate::{
 /// - `connected` is intercepted to learn which device each connection comes from: a share is
 ///   served only to devices granted it through the Ferry protocol (see `crate::protocol`).
 /// - `get` is intercepted so that only active shares are served. Each served request is also
-///   tracked; when its share is turned off or removed, the tracker drops the request's progress
-///   channel, and iroh-blobs aborts the transfer at its next write. So turning a share off also
-///   ends downloads that are already running.
+///   tracked; when its share is turned off or removed, the tracker marks the request as cut off.
+/// - `throttle` is intercepted to end those requests: iroh-blobs asks before each write (about
+///   16 KiB), and a request that is cut off is refused, which aborts the transfer. So turning a
+///   share off also ends downloads that are already running. (Dropping the progress channel no
+///   longer does that: since iroh-blobs 0.105 progress is only a notification.)
 /// - `get_many`, `push` and `observe` are not used by Ferry clients and are refused.
 pub const EVENT_MASK: EventMask = EventMask {
     connected: ConnectMode::Intercept,
     get: RequestMode::InterceptLog,
     get_many: RequestMode::Disabled,
     push: RequestMode::Disabled,
-    throttle: ThrottleMode::None,
+    throttle: ThrottleMode::Intercept,
     observe: ObserveMode::Intercept,
 };
 
@@ -150,6 +152,9 @@ pub struct ProviderState {
     grants: RwLock<HashMap<Hash, Grants>>,
     /// The device behind each open connection.
     peers: Mutex<HashMap<ConnectionKey, EndpointId>>,
+    /// Requests whose share stopped being served while they ran: their next write is refused.
+    /// Kept until their connection closes.
+    cut_off: Mutex<HashSet<RequestKey>>,
     stats: Mutex<HashMap<Hash, ShareStats>>,
     /// Bumped whenever a share stops being served, so running transfers re-check.
     revoked: watch::Sender<u64>,
@@ -164,6 +169,7 @@ impl ProviderState {
             shared: RwLock::default(),
             grants: RwLock::default(),
             peers: Mutex::default(),
+            cut_off: Mutex::default(),
             stats: Mutex::default(),
             revoked: watch::Sender::new(0),
             file_lists,
@@ -354,6 +360,15 @@ impl ProviderState {
     }
 
     /// Forget a finished request, whatever the state of its share. Never creates stats.
+    /// Refuse the rest of a running request (see [`EVENT_MASK`]). Recorded only while its
+    /// connection is open, under the lock that closing it needs, so no entry outlives it.
+    fn cut_off(&self, key: RequestKey) {
+        let peers = self.peers.lock().unwrap();
+        if peers.contains_key(&key.0) {
+            self.cut_off.lock().unwrap().insert(key);
+        }
+    }
+
     fn forget(&self, hash: &Hash, key: &RequestKey) {
         if let Some(s) = self.stats.lock().unwrap().get_mut(hash)
             && s.requests.remove(key).is_some()
@@ -484,14 +499,22 @@ pub async fn run(state: Arc<ProviderState>, endpoint: u8, mut rx: mpsc::Receiver
                 }
             }
             ProviderMessage::ConnectionClosed(msg) => {
+                let connection = (endpoint, msg.inner.connection_id);
+                state.peers.lock().unwrap().remove(&connection);
                 state
-                    .peers
+                    .cut_off
                     .lock()
                     .unwrap()
-                    .remove(&(endpoint, msg.inner.connection_id));
+                    .retain(|(c, _)| *c != connection);
             }
             ProviderMessage::Throttle(msg) => {
-                msg.tx.send(Ok(())).await.ok();
+                let key = ((endpoint, msg.inner.connection_id), msg.inner.request_id);
+                let answer = if state.cut_off.lock().unwrap().contains(&key) {
+                    Err(AbortReason::Permission)
+                } else {
+                    Ok(())
+                };
+                msg.tx.send(answer).await.ok();
             }
             _ => {}
         }
@@ -522,7 +545,10 @@ async fn track_request(
         generation,
         mut revoked,
     } = admission;
-    let stop = || tracing::info!(%hash, request = ?key, "share turned off; ending a transfer");
+    let stop = || {
+        tracing::info!(%hash, request = ?key, "share turned off; ending a transfer");
+        state.cut_off(key);
+    };
     // Everything below belongs to the share as served in the generation the request was
     // admitted in. If it is turned off (even if it is turned on again before this task runs or
     // notices), the transfer ends.
@@ -561,9 +587,9 @@ async fn track_request(
             update = rx.recv() => update,
             changed = revoked.changed() => {
                 if changed.is_err() || state.generation(&hash) != Some(generation) {
+                    // The provider's next throttle check refuses the request, which aborts the
+                    // transfer.
                     stop();
-                    // Dropping `rx` makes the provider's next progress write fail, which
-                    // aborts the transfer.
                     state.forget(&hash, &key);
                     return;
                 }
