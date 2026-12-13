@@ -459,26 +459,47 @@ apart from an installer copy's, and removed when the app is uninstalled.
 | Secret | `MSSTORE_CLIENT_SECRET` | Its key |
 | Secret | `MSSTORE_SELLER_ID` | **Account settings → Legal info → Developer → Seller ID** |
 | Variable | `MSSTORE_PRODUCT_ID` | The Store ID, `9NJCVQ2RPHTT` |
-| Variable | `MSSTORE_SUBMISSION` | Unset, `draft` or `submit`; see below |
+| Variable | `MSSTORE_SUBMISSION` | Unset or `submit`; see below |
 
 ### What a release does
 
 Each `Installers (windows-…)` job also packs its app as `Ferry-<version>-windows-<arch>.msix`. **Publish Windows (Microsoft Store)** bundles both into
-`Ferry-<version>-windows.msixupload`, keeps it as the run's `msix-store` artifact and, depending
-on `MSSTORE_SUBMISSION`:
+`Ferry-<version>-windows.msixupload`, checks that the bundle is this release's (Store version
+`(x+1).y.z.0`, holding `Ferry-<version>-windows-x64.msix` and `-arm64.msix`), keeps it as the
+run's `msix-store` artifact and, depending on `MSSTORE_SUBMISSION`:
 
 - **unset**: does nothing more; upload the artifact by hand in Partner Center;
-- **`draft`**: replaces the pending submission with a copy of the last published one holding
-  this bundle, and leaves it as a draft to review and submit in Partner Center. The copy keeps
-  the last submission's **What's new** text: replace it before you submit;
-- **`submit`**: does the same and submits it for certification.
+- **`submit`**: sends it to the Store with no step left for you. It follows
+  [Microsoft's sequence for an update with release notes](https://learn.microsoft.com/windows/apps/publish/msstore-dev-cli/commands#example-publish-an-update-and-roll-it-out-gradually):
+  1. `msstore publish --noCommit --replacePackages` replaces any pending submission with a copy
+     of the live one, uploads this bundle and marks every other package for deletion;
+  2. `scripts/msstore-submission.mjs` reads that draft back and refuses it unless it holds this
+     bundle, uploaded by this run, and every other package is marked for deletion. It sets
+     **What's new** in every listing language and asks for publishing as soon as
+     certification passes;
+  3. `msstore submission update`, then `msstore submission publish` commits it: Partner Center
+     applies the package and starts certification.
+
+  If any step fails, nothing is committed. A draft may be left in Partner Center; the next
+  release replaces it, or delete it there.
+
+`--noCommit` alone isn't a way to review a release first: Partner Center applies an uploaded
+package only when the submission is committed, and committing also sends it for certification.
+Drafts left by `--noCommit` keep the live submission's package.
+
+**What's new** comes from this version's section of `CHANGELOG.md`, as plain text of at most
+1500 characters: its Features, Bug Fixes and Performance entries, without the ones scoped to
+other platforms or to Ferry's own build and release (`android`, `ios`, `macos`, `linux`,
+`release`, `ci`, `build`, `deps`). A release with none of those says *Bug fixes and
+improvements.* Write commit titles for user-facing changes with that in mind.
 
 The Store version of Ferry `x.y.z` is `(x+1).y.z.0`: Ferry 0.4.0 is 1.4.0.0 there (Windows
 shows it under **Installed apps**), and 1.0.0 will be 2.0.0.0. MSIX takes four parts, and the
 Store needs the first above 0 and the last at 0. The mapping keeps every release newer than the
 last; keep it, as the Store won't take a lower version once one is published. CI can only
 update an app that has a published submission. The first one, Ferry 0.5.0 (Store 1.5.0.0), went
-through in December 2026; since then `MSSTORE_SUBMISSION` is `draft`.
+through in December 2026. Ferry 0.6.0 to 0.6.2 never reached the Store: their drafts kept the
+0.5.0 package. Since then `MSSTORE_SUBMISSION` is `submit`.
 
 ### The first submission
 
