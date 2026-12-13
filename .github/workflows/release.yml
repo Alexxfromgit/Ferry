@@ -459,7 +459,9 @@ jobs:
             --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
           # Replaces any pending draft with one made from the last published submission, plus this
           # bundle; --noCommit leaves it there for review in Partner Center.
-          $commit = if ($env:SUBMISSION -eq 'draft') { @('--noCommit') } else { @() }
+          # @() around the if: a one-item array returned from it is unwrapped to a string, which
+          # @commit would then pass one character at a time.
+          $commit = @(if ($env:SUBMISSION -eq 'draft') { '--noCommit' })
           msstore publish "target/msix/Ferry-$env:VERSION-windows.msixupload" --appId $env:PRODUCT_ID @commit
 
   # Android starts once the Direct signing certificate is configured; see docs/RELEASING.md.
