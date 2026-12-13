@@ -24,7 +24,6 @@ npm --prefix app ci
 
 if "$check"; then
     node scripts/license-headers.mjs
-    node scripts/third-party-notices.mjs --check --skip-android
     npm --prefix app run check
     npm --prefix app test
     npm --prefix app run build
@@ -38,6 +37,9 @@ fi
 
 bundle_args=(--no-bundle)
 if "$bundle"; then
+    # Installers ship THIRD_PARTY_NOTICES.md, so list the dependencies being built (the Android
+    # list, which needs Gradle, is kept as it is).
+    node scripts/third-party-notices.mjs --skip-android
     case "$(uname -s)" in
         Darwin) bundle_args=(--bundles app,dmg) ;; # The .pkg is built from the kept .app.
         Linux) bundle_args=(--bundles deb,rpm,appimage) ;;

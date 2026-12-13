@@ -314,6 +314,8 @@ jobs:
           BUILD_NUMBER=$(( RUN_NUMBER * 100 + RUN_ATTEMPT ))
           brew install xcodegen
           npm --prefix app ci
+          # The app ships THIRD_PARTY_NOTICES.md: list the dependencies of this build.
+          node scripts/third-party-notices.mjs --skip-android
           export APPLE_API_KEY_PATH="$RUNNER_TEMP/AuthKey_$APPLE_API_KEY.p8"
           echo "$API_KEY" | base64 --decode > "$APPLE_API_KEY_PATH"
           # Xcode resolves the app's Swift packages before its build phase runs Cargo, and
@@ -516,6 +518,11 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
       - run: npm --prefix app ci
+      # The app ships THIRD_PARTY_NOTICES.md: list the Rust and npm dependencies of this build.
+      # (The Android list needs Gradle's generated settings; the Third-party notices workflow
+      # keeps it current on main.)
+      - name: Update the third-party notices
+        run: node scripts/third-party-notices.mjs --skip-android
       # One more than the highest build either channel has released; both builds use it.
       - name: Pick the build number
         id: version-code

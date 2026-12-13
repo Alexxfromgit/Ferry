@@ -27,38 +27,24 @@ the secret to start Release Please.
 
 ### Third-party notices
 
-`THIRD_PARTY_NOTICES.md` lists every Rust crate, bundled npm package and Android library, and
-CI fails when it doesn't match `Cargo.lock`, `app/package.json` and the Android build. The
-Checks jobs check the Rust and npm lists early; the Android job checks all three.
+`THIRD_PARTY_NOTICES.md` lists every Rust crate, bundled npm package and Android library. The
+apps ship it, so what matters is the copy in each release. Nothing checks it on pull requests,
+and nobody needs to regenerate it by hand:
 
-Dependabot doesn't update the file, so the **Dependabot notices** workflow does. On each push
-to a Dependabot Cargo or npm branch, it builds the Play app, regenerates the file and commits
-it to the branch, and CI then runs on that commit. The commit message carries
-`[dependabot skip]`, so Dependabot still rebases the branch; the workflow then runs again. It
-needs a token that can push and start CI, stored where Dependabot's runs can read it:
+- **Releases:** the release builds regenerate the Rust and npm lists before building (`build.sh
+  --bundle`, `build.ps1 -Bundle`, and the iOS and Android jobs in `release.yml`). Every installer
+  and app lists exactly the dependencies it was built from. The Android list needs Gradle, so
+  release builds take it from `main`.
+- **`main`:** the **Third-party notices** workflow runs after every push to `main` that changes
+  `Cargo.lock`, `app/package.json`, `app/package-lock.json` or a Gradle file, and every Monday.
+  It builds the Play app, regenerates the whole file (Android included), and if anything changed,
+  opens a `chore: update the third-party notices` pull request from `chore/third-party-notices`
+  (or updates the one already open) for you to review and merge. Nothing is merged
+  automatically. It uses `RELEASE_TOKEN`; without it, the workflow only warns. Run it by hand
+  from the Actions tab at any time.
 
-1. Create a fine-grained personal access token for this repository only, with **Contents**
-   read/write. (If `RELEASE_TOKEN` is such a token, its value works too.)
-2. Add it as a **Dependabot** secret named `NOTICES_TOKEN` (**Settings** > **Secrets and
-   variables** > **Dependabot**). Actions secrets aren't available to Dependabot's runs.
-
-Without the secret, the workflow's commit job fails with a message saying so; regenerate the
-file by hand with `node scripts/third-party-notices.mjs` and push it to the branch. Do the same
-for a dependency change Dependabot didn't make. Gradle libraries aren't updated by Dependabot;
-after changing one, regenerate the file with the Android project built (see CONTRIBUTING.md).
-
-A pull request's green checks only show that its notices matched `main` as it was when CI ran.
-Merge Dependabot pull requests one at a time, and only once GitHub says the branch is up to
-date with `main`. If it's behind, comment `@dependabot rebase` on it; don't click **Update
-branch**. The workflow only runs on Dependabot's pushes, and a merge commit from someone else
-stops Dependabot rebasing the branch. To have GitHub enforce this, turn on **Require branches
-to be up to date before merging** in the `Main: required checks` ruleset.
-
-If `main` falls behind anyway (a pull request was merged on old checks), every pull request
-based on it fails the notices check, the Release Please one included. Regenerate the file on a
-branch from `main` and merge it. Release Please rebuilds its branch on the next push to `main`,
-and Dependabot rebases its pull requests where the file now conflicts.
-
+To regenerate the file locally, run `node scripts/third-party-notices.mjs` (see
+CONTRIBUTING.md).
 
 Generate a dedicated Tauri updater key from the repository root after installing
 the app dependencies. Use a path outside the repository and keep a secure backup of
