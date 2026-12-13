@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.3](https://github.com/Alexxfromgit/Ferry/compare/v0.6.2...v0.6.3) (2026-12-13)
+
+
+### Bug Fixes
+
+* **release:** commit Store submissions with this release's package and notes ([#100](https://github.com/Alexxfromgit/Ferry/issues/100)) ([b7ade3e](https://github.com/Alexxfromgit/Ferry/commit/b7ade3e033368429f85b6e5e5a47b4fb4b8327e4))
+
 ## [0.6.2](https://github.com/Alexxfromgit/Ferry/compare/v0.6.1...v0.6.2) (2026-12-13)
 
 
