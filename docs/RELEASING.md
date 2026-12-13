@@ -47,6 +47,18 @@ file by hand with `node scripts/third-party-notices.mjs` and push it to the bran
 for a dependency change Dependabot didn't make. Gradle libraries aren't updated by Dependabot;
 after changing one, regenerate the file with the Android project built (see CONTRIBUTING.md).
 
+A pull request's green checks only show that its notices matched `main` as it was when CI ran.
+Merge Dependabot pull requests one at a time, and only once GitHub says the branch is up to
+date with `main`. If it's behind, comment `@dependabot rebase` on it; don't click **Update
+branch**. The workflow only runs on Dependabot's pushes, and a merge commit from someone else
+stops Dependabot rebasing the branch. To have GitHub enforce this, turn on **Require branches
+to be up to date before merging** in the `Main: required checks` ruleset.
+
+If `main` falls behind anyway (a pull request was merged on old checks), every pull request
+based on it fails the notices check, the Release Please one included. Regenerate the file on a
+branch from `main` and merge it. Release Please rebuilds its branch on the next push to `main`,
+and Dependabot rebases its pull requests where the file now conflicts.
+
 
 Generate a dedicated Tauri updater key from the repository root after installing
 the app dependencies. Use a path outside the repository and keep a secure backup of
