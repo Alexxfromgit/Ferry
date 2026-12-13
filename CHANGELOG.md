@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.2](https://github.com/Alexxfromgit/Ferry/compare/v0.6.1...v0.6.2) (2026-12-13)
+
+
+### Bug Fixes
+
+* **release:** pass --noCommit to msstore as one argument ([#98](https://github.com/Alexxfromgit/Ferry/issues/98)) ([946dfb6](https://github.com/Alexxfromgit/Ferry/commit/946dfb64b6c3cad0f5d3e4d0703d37cb8ddfe7ef))
+
 ## [0.6.1](https://github.com/Alexxfromgit/Ferry/compare/v0.6.0...v0.6.1) (2026-12-13)
 
 
