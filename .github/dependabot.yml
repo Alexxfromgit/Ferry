@@ -1,3 +1,5 @@
+# Dependabot auto-merge (.github/workflows/dependabot-auto-merge.yml) merges the safe updates
+# once CI passes; see docs/RELEASING.md.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -14,6 +16,10 @@ updates:
         patterns: ["iroh*", "irpc*", "n0-*", "netwatch"]
       tauri:
         patterns: ["tauri*"]
+      # Every other patch release in one pull request a week. Minor and major updates come one
+      # by one. (A dependency goes to the first group that matches it.)
+      patches:
+        update-types: ["patch"]
 
   - package-ecosystem: npm
     directory: /app
@@ -26,6 +32,8 @@ updates:
     groups:
       tauri:
         patterns: ["@tauri-apps/*"]
+      patches:
+        update-types: ["patch"]
 
   - package-ecosystem: github-actions
     directory: /

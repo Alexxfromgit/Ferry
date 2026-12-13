@@ -1,0 +1,151 @@
+name: Third-party notices
+
+# Keeps main's THIRD_PARTY_NOTICES.md current without blocking anyone: pull requests aren't checked
+# against it, and release builds regenerate the Rust and npm lists themselves (build.sh, build.ps1
+# and release.yml). After main's dependencies change (and weekly, to catch anything else), this
+# regenerates the whole file, Android libraries included, and opens a pull request with it that
+# merges itself once CI passes.
+#
+# The regenerate job builds main's dependencies, so their build scripts run there; it has no
+# secrets and only uploads the file. The pull-request job runs nothing from the repository: it
+# copies that one file onto a branch and opens the pull request with RELEASE_TOKEN, because
+# GitHub starts no workflows (CI included) for pushes and pull requests made with GITHUB_TOKEN.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - app/package.json
+      - app/package-lock.json
+      - app/src-tauri/gen/android/**/*.gradle*
+      - app/src-tauri/plugins/*/android/**/*.gradle*
+      - scripts/third-party-notices.mjs
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: third-party-notices
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    name: Regenerate THIRD_PARTY_NOTICES.md
+    # Only from main: the pull request it opens is against main.
+    if: github.repository == 'Alexxfromgit/Ferry' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: android
+          save-if: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm --prefix app ci
+      # The Android list comes from Gradle, which needs the Android project's generated
+      # tauri.settings.gradle. Building the Play app (as CI does) writes it.
+      - name: Build the Play app
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          ORG_GRADLE_PROJECT_ferryDist=play npm --prefix app run tauri android build -- --debug --apk --target aarch64
+      - name: Regenerate the notices
+        run: |
+          node scripts/third-party-notices.mjs
+          node scripts/third-party-notices.mjs --check
+      - id: diff
+        name: Did the notices change?
+        run: |
+          if git diff --quiet -- THIRD_PARTY_NOTICES.md; then
+            echo "THIRD_PARTY_NOTICES.md is up to date"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat -- THIRD_PARTY_NOTICES.md
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.diff.outputs.changed == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: third-party-notices
+          path: THIRD_PARTY_NOTICES.md
+          retention-days: 1
+          if-no-files-found: error
+
+  pull-request:
+    name: Open the pull request
+    needs: regenerate
+    if: needs.regenerate.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
+    steps:
+      - name: Check the token
+        if: env.HAS_RELEASE_TOKEN == 'false'
+        run: |
+          echo "::warning::THIRD_PARTY_NOTICES.md is out of date, but the RELEASE_TOKEN Actions secret isn't set (see docs/RELEASING.md). Run \`node scripts/third-party-notices.mjs\` and open a pull request with the result."
+      - if: env.HAS_RELEASE_TOKEN == 'true'
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.RELEASE_TOKEN }}
+      - if: env.HAS_RELEASE_TOKEN == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: third-party-notices
+          path: ${{ runner.temp }}/notices
+      - name: Push the branch and open the pull request
+        if: env.HAS_RELEASE_TOKEN == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          BRANCH: chore/third-party-notices
+          REGENERATED_FROM: ${{ github.sha }}
+          NOTICES: ${{ runner.temp }}/notices/THIRD_PARTY_NOTICES.md
+        run: |
+          set -euo pipefail
+          # A newer push to main has its own run, which regenerates from that commit.
+          if [[ "$(git rev-parse HEAD)" != "$REGENERATED_FROM" ]]; then
+            echo "::notice::main moved on since $REGENERATED_FROM; its newer run updates the notices."
+            exit 0
+          fi
+          if [[ ! -f "$NOTICES" || -L "$NOTICES" ]]; then
+            echo "::error::The regenerated THIRD_PARTY_NOTICES.md is missing"
+            exit 1
+          fi
+          cp "$NOTICES" THIRD_PARTY_NOTICES.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q -C "$BRANCH"
+          git commit -q -m "chore: update the third-party notices" -- THIRD_PARTY_NOTICES.md
+          # The branch only ever holds this one generated commit on top of main.
+          git push -q --force origin "HEAD:refs/heads/$BRANCH"
+
+          pr=$(gh pr list --head "$BRANCH" --base main --state open --json url --jq '.[0].url // empty')
+          if [[ -z "$pr" ]]; then
+            pr=$(gh pr create --head "$BRANCH" --base main \
+              --title "chore: update the third-party notices" \
+              --body "THIRD_PARTY_NOTICES.md regenerated from main at $REGENERATED_FROM by the [Third-party notices workflow]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID). It merges itself once CI passes.")
+          fi
+          echo "Pull request: $pr"
+          # Merges once the required checks pass. If auto-merge can't be turned on, the pull
+          # request stays open for a manual merge.
+          gh pr merge --auto --squash "$pr" || echo "::warning::Couldn't turn on auto-merge for $pr; merge it by hand."

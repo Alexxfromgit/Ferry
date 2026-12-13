@@ -17,7 +17,6 @@ try {
 
     if ($Check) {
         node scripts/license-headers.mjs
-        node scripts/third-party-notices.mjs --check --skip-android
         npm.cmd --prefix app run check
         npm.cmd --prefix app test
         npm.cmd --prefix app run build
@@ -31,6 +30,9 @@ try {
 
     $bundleArgs = @('--no-bundle')
     if ($Bundle) {
+        # Installers ship THIRD_PARTY_NOTICES.md, so list the dependencies being built (the Android
+        # list, which needs Gradle, is kept as it is).
+        node scripts/third-party-notices.mjs --skip-android
         $bundleArgs = @('--bundles', 'msi,nsis')
         if ($env:FERRY_UPDATER_PUBLIC_KEY) {
             $updateConfigPath = Join-Path ([IO.Path]::GetTempPath()) "ferry-updater-$([guid]::NewGuid()).json"
