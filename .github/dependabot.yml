@@ -8,8 +8,10 @@ updates:
     commit-message:
       prefix: deps
     groups:
+      # ferry-core uses netwatch directly, but it must match the one iroh uses. Bumped alone, it
+      # adds a second, newer copy next to iroh's.
       iroh:
-        patterns: ["iroh*", "irpc*", "n0-*"]
+        patterns: ["iroh*", "irpc*", "n0-*", "netwatch"]
       tauri:
         patterns: ["tauri*"]
 
