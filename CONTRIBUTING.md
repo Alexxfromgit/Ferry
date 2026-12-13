@@ -45,14 +45,14 @@ When changing the app or ticket icon, update its source under `app/src-tauri/ico
 `pwsh -File scripts/make-icons.ps1` on Windows. It also writes the iOS icons and the Android
 adaptive icon, and copies the Android set into `app/src-tauri/gen/android`. When changing the mascot artwork, update its
 source under `branding/art/` and run `python3 scripts/make-art.py` (needs Pillow with WebP
-support). It writes the in-app images and the installer images. After dependency updates, regenerate
-`THIRD_PARTY_NOTICES.md` with `node scripts/third-party-notices.mjs` after installing the app dependencies.
-It lists the Android libraries through Gradle, so set `JAVA_HOME` to the JDK the Android build
-uses (see below); without one it keeps the Android list already in the file. CI runs it with
-`--check` and fails when the file is out of date: the Checks jobs (and `./build.sh --check`) check
-the Rust and npm lists with `--check --skip-android`, and the Android job checks all three.
-Dependabot's pull requests get the file regenerated and committed for them (see
-[Releasing](docs/RELEASING.md#third-party-notices)).
+support). It writes the in-app images and the installer images.
+
+You don't need to update `THIRD_PARTY_NOTICES.md` in your pull request. Release builds
+regenerate it, and a workflow keeps `main`'s copy current (see
+[Releasing](docs/RELEASING.md#third-party-notices)). To regenerate it yourself, run
+`node scripts/third-party-notices.mjs` after installing the app dependencies. It lists the
+Android libraries through Gradle, so set `JAVA_HOME` to the JDK the Android build uses (see
+below); without one, or with `--skip-android`, it keeps the Android list already in the file.
 
 ## Android
 

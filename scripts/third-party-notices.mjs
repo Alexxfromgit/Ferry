@@ -8,10 +8,11 @@
 // and a JDK Gradle accepts (JAVA_HOME). Without them, the Android list already in
 // THIRD_PARTY_NOTICES.md is kept.
 //
-// With --check (as CI runs it), nothing is written: it fails if the file differs from what it
-// would write, naming the entries that differ, and if Gradle can't list the Android libraries.
-// --skip-android doesn't run Gradle and keeps the Android list already in the file, so
-// `--check --skip-android` checks everything else without the Android project (CI's Checks job).
+// Release builds run it with --skip-android, and the Third-party notices workflow runs it in
+// full on main (see docs/RELEASING.md). With --check, nothing is written: it fails if the file
+// differs from what it would write, naming the entries that differ, and if Gradle can't list the
+// Android libraries. --skip-android doesn't run Gradle and keeps the Android list already in the
+// file.
 import { execFileSync, execSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
