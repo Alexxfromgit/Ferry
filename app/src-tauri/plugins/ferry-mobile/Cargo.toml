@@ -4,15 +4,15 @@ description = "Ferry's phone integration: saving to Downloads, opening and shari
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-rust-version.workspace = true
+rust-version = "1.94" # tauri-plugin-dialog 2.9; core and CLI keep the workspace MSRV
 publish = false
 links = "tauri-plugin-ferry-mobile"
 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
-tauri = "2.12"
+tauri = "2.13"
 tracing.workspace = true
 
 [build-dependencies]
-tauri-plugin = { version = "2.7", features = ["build"] }
+tauri-plugin = { version = "2.8", features = ["build"] }
