@@ -224,7 +224,9 @@ jobs:
           $version = $env:TAG.Substring(1)
           New-Item -ItemType Directory -Path release-assets | Out-Null
           foreach ($ext in $env:EXTENSIONS.Split(',')) {
-            $files = @(Get-ChildItem target/release/bundle -Recurse -File -Filter "*.$ext")
+            # Only Ferry's own installers: since Tauri 2.13, the bundle folder also holds the
+            # linuxdeploy AppImages the AppImage bundler downloads.
+            $files = @(Get-ChildItem target/release/bundle -Recurse -File -Filter "Ferry*.$ext")
             if ($files.Count -ne 1) {
               throw "Expected one .$ext installer for $env:PLATFORM, found $($files.Count)."
             }
