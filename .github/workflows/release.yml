@@ -525,7 +525,7 @@ jobs:
           fi
 
   # Both channels are built from the tag: the Direct APK (ferry/android on R2, with its update
-  # feed) and the Play bundle (the internal testing track). Neither goes on the GitHub release.
+  # feed) and the Play bundle (the closed testing track). Neither goes on the GitHub release.
   build-android:
     name: Android
     needs: [prepare, android-config]
@@ -754,7 +754,8 @@ jobs:
           releaseFiles: android-play/*.aab
           # Shown in Play Console as, for example, "0.3.0 (4)".
           releaseName: ${{ format('{0} ({1})', needs.prepare.outputs.version, needs.build-android.outputs.version-code) }}
-          track: internal
+          # Closed testing: "alpha" is the API's name for Play Console's built-in closed track.
+          track: alpha
           # Google Play only takes draft releases until the app's first review has passed.
           status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}
           mappingFile: android-play/mapping.txt
