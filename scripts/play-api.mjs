@@ -86,7 +86,8 @@ export async function playVersionCodes(account, packageName) {
     return {
       onTracks: onTracks.map(Number),
       uploaded: uploaded.map(Number),
-      internal: (tracks.tracks ?? []).find((t) => t.track === "internal")?.releases ?? [],
+      // "alpha" is the API's name for the closed testing track, where releases upload to.
+      closed: (tracks.tracks ?? []).find((t) => t.track === "alpha")?.releases ?? [],
     };
   });
 }

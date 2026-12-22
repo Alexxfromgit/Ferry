@@ -114,7 +114,7 @@ The Android app ships in two channels built from the same project (see
 | | Direct | Google Play |
 | --- | --- | --- |
 | Package | `com.xenvaultinteractive.ferry.direct` | `com.xenvaultinteractive.ferry` |
-| Published as | APK on `downloads.xenvaultinteractive.com` (Cloudflare R2) | Bundle on the internal testing track |
+| Published as | APK on `downloads.xenvaultinteractive.com` (Cloudflare R2) | Bundle on the closed testing track |
 | Signed with | The Direct key, which you keep | Your upload key; Google re-signs with the app signing key |
 | Updates | Installed copies read `ferry/android/latest.json` | Google Play |
 
@@ -129,8 +129,9 @@ set. Until then, releases ship the desktop app alone. With it set:
    intact from the public host and attests it, and only then replaces `ferry/android/latest.json`.
    It never replaces the feed with an older build, and does nothing if this build is already
    live.
-3. **Publish Android (Google Play)** uploads the bundle and its R8 mapping file to the internal
-   track, named like `0.3.0 (4)`. Promote it to closed testing or production in Play Console.
+3. **Publish Android (Google Play)** uploads the bundle and its R8 mapping file to the closed
+   testing track (`alpha` in the API), named like `0.3.0 (4)`. Testers come from the track's
+   email lists or Google Groups in Play Console. Promote it to open testing or production there.
 
 **Build numbers.** Android's `versionCode` is a plain counter that both channels share: each
 release builds with one more than the highest build already released on Google Play (any
@@ -235,7 +236,7 @@ gh variable set FERRY_DIRECT_CERT_SHA256 --env android-release --repo $repo --bo
 | Variable | `R2_BUCKET` | The bucket name |
 | Variable | `FERRY_DIRECT_CERT_SHA256` | The Direct fingerprint; setting it turns the Android jobs on |
 | Variable | `ANDROID_VERSION_CODE_FLOOR` | Optional. The highest build in Play Console when the Direct feed is behind it and releases can't read Google Play (no `PLAY_SERVICE_ACCOUNT_JSON`); see "Build numbers" |
-| Variable | `PLAY_RELEASE_STATUS` | Optional. `completed` once the app's first review has passed, so internal testers get each build at once. Until then Google Play only accepts `draft` releases, the default |
+| Variable | `PLAY_RELEASE_STATUS` | Optional. `completed` once the app's first review has passed, so closed testers get each build once Google Play has reviewed it. Until then Google Play only accepts `draft` releases, the default |
 
 `ANDROID_DIRECT_KEY_ALIAS` and `ANDROID_UPLOAD_KEY_ALIAS` variables override the default key
 aliases, `ferry-direct` and `upload`. Without `PLAY_SERVICE_ACCOUNT_JSON`, the Play job leaves
@@ -252,7 +253,7 @@ publishes nothing. It checks that:
 - the Direct key matches `FERRY_DIRECT_CERT_SHA256`;
 - R2 accepts a test file and `downloads.xenvaultinteractive.com` serves it (it deletes the file
   afterwards) and allows the website's origin;
-- the service account can open an edit on the Play app.
+- the service account can open an edit on the Play app and read its closed testing track.
 
 A failing step names the value to fix.
 
